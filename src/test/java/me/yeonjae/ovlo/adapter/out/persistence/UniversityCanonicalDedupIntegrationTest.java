@@ -291,7 +291,40 @@ class UniversityCanonicalDedupIntegrationTest {
                 .extracting(u -> u.getId().value()).containsExactly(5647L);
     }
 
+    @Test
+    @DisplayName("V66 은 국내 대학의 옛 영문명을 현재 이름으로 바꾸고 옛 이름은 검색 별칭으로 남긴다")
+    void koreanNameRepairKeepsOldNameSearchable() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_code, domain) VALUES "
+                + "(5523, 'Chonbuk National University', '한국', 'KR', 'jbnu.ac.kr'), "
+                + "(5660, 'Korea Polytechnic University', '한국', 'KR', 'kpu.ac.kr'), "
+                + "(5548, 'Dong Eui University', '한국', 'KR', 'deu.ac.kr')");
+        // 새 이름을 이미 숨긴 중복 행이 쓰고 있으면(name_en UNIQUE) 그 학교는 건너뛴다.
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_code, domain, canonical_id) "
+                + "VALUES (5565, 'Dong-Eui University', '한국', 'KR', 'dongeui.ac.kr', 5548)");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V66__kr_university_current_names.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        assertThat(nameOf(5523L)).isEqualTo("Jeonbuk National University");
+        assertThat(nameOf(5660L)).isEqualTo("Tech University of Korea");
+        assertThat(nameOf(5548L)).isEqualTo("Dong Eui University");
+        assertThat(jdbc.queryForList(
+                "SELECT alias FROM global_university_aliases WHERE global_univ_id = 5523", String.class))
+                .containsExactly("Chonbuk National University");
+        assertThat(searchPort.search("Chonbuk", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(5523L);
+        assertThat(domainOf(5660L)).isEqualTo("tukorea.ac.kr");
+        assertThat(domainLookupPort.findByEmailDomain("kpu.ac.kr"))
+                .extracting(u -> u.getId().value()).containsExactly(5660L);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private String nameOf(Long id) {
+        return jdbc.queryForObject("SELECT name_en FROM global_universities WHERE id = ?", String.class, id);
+    }
 
     private String domainOf(Long id) {
         return jdbc.queryForObject("SELECT domain FROM global_universities WHERE id = ?", String.class, id);
