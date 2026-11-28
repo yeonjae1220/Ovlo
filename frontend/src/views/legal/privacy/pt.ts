@@ -129,7 +129,7 @@ export const PRIVACY_PT: LegalDocument = {
       heading: '11. Medidas de segurança',
       paragraphs: [
         'As senhas são armazenadas apenas como hashes que não podem ser revertidos, os tokens de login são armazenados como hashes e as transmissões são criptografadas com HTTPS. O acesso de administradores é controlado por autenticação separada e por registros de acesso.',
-        'As fotos enviadas em publicações e chats são armazenadas como estão, por isso as informações contidas na foto, como o local em que foi tirada, podem permanecer. Se você não quiser que a localização seja revelada, apague os dados de localização da foto antes de enviá-la. Nas fotos de itens de usados, o Serviço apaga essas informações ao armazená-las novamente.',
+        'Nas fotos e vídeos enviados em publicações e chats, o Serviço apaga, ao armazená-los, o local em que foram feitos e as informações do aparelho. Mantêm-se apenas a orientação e as informações de cor, para que a foto seja exibida corretamente. Nas fotos de itens de usados, o Serviço apaga todas essas informações ao armazená-las novamente.',
       ],
     },
     {

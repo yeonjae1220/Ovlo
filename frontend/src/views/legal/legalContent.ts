@@ -156,7 +156,7 @@ export const PRIVACY_POLICY: LegalDocuments = {
         heading: '11. 안전성 확보 조치',
         paragraphs: [
           '비밀번호는 복호화할 수 없는 해시로만 저장하고, 로그인 토큰은 해시로 저장하며, 전송 구간은 HTTPS 로 암호화합니다. 관리자 접근은 별도 인증과 접근 기록으로 통제합니다.',
-          '게시글·채팅에 올린 사진은 원본 그대로 저장되어 촬영 위치 같은 사진 속 정보가 함께 남을 수 있습니다. 위치가 드러나지 않기를 원하면 올리기 전에 사진의 위치 정보를 지워 주세요. 중고거래 상품 사진은 서비스가 다시 저장하면서 이런 정보를 지웁니다.',
+          '게시글·채팅에 올린 사진과 영상은 저장할 때 촬영 위치와 촬영 기기 정보를 지웁니다. 사진이 바르게 보이도록 방향과 색 정보만 남깁니다. 중고거래 상품 사진은 다시 저장하면서 이런 정보를 모두 지웁니다.',
         ],
       },
       {
@@ -295,7 +295,7 @@ export const PRIVACY_POLICY: LegalDocuments = {
         heading: '11. Security measures',
         paragraphs: [
           'Passwords are stored only as irreversible hashes, sign-in tokens are stored as hashes, and all traffic is encrypted with HTTPS. Administrator access is controlled by separate authentication and access logging.',
-          'Photos uploaded to posts and chats are stored as uploaded, so information inside the photo, such as where it was taken, may remain. If you do not want your location revealed, remove the photo\'s location data before uploading. Marketplace item photos are re-saved by the Service, which removes such information.',
+          'Photos and videos uploaded to posts and chats have their capture location and device information removed when they are stored. Only orientation and color information is kept so the photo displays correctly. Marketplace item photos are re-saved by the Service, which removes all such information.',
         ],
       },
       {

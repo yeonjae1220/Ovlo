@@ -125,7 +125,7 @@ export const PRIVACY_FR: LegalDocument = {
       heading: '11. Mesures de sécurité',
       paragraphs: [
         'Les mots de passe sont conservés uniquement sous forme de hachage irréversible, les jetons de connexion sont conservés sous forme de hachage, et les transmissions sont chiffrées au moyen du protocole HTTPS. L’accès administrateur est contrôlé par une authentification distincte et par l’enregistrement des accès.',
-        'Les photos publiées dans les publications et les chats sont conservées telles quelles ; les informations qu’elles contiennent, comme le lieu de prise de vue, peuvent donc subsister. Si vous ne souhaitez pas que votre position soit révélée, supprimez les données de localisation de la photo avant de la publier. Les photos des articles de seconde main sont réenregistrées par le Service, qui supprime ces informations.',
+        'Pour les photos et vidéos publiées dans les publications et les chats, le Service supprime lors de l’enregistrement le lieu de prise de vue et les informations sur l’appareil. Seules l’orientation et les informations de couleur sont conservées pour que la photo s’affiche correctement. Les photos des articles de seconde main sont réenregistrées par le Service, qui supprime alors toutes ces informations.',
       ],
     },
     {

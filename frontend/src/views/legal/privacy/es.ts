@@ -129,7 +129,7 @@ export const PRIVACY_ES: LegalDocument = {
       heading: '11. Medidas de seguridad',
       paragraphs: [
         'Las contraseñas se almacenan únicamente como hashes que no pueden descifrarse, los tokens de inicio de sesión se almacenan como hashes y las transmisiones se cifran mediante HTTPS. El acceso de administración se controla mediante una autenticación independiente y el registro de los accesos.',
-        'Las fotos que subes a publicaciones y chats se almacenan tal cual, por lo que la información contenida en la foto, como el lugar donde se tomó, puede conservarse. Si no quieres que se revele la ubicación, elimina los datos de ubicación de la foto antes de subirla. En las fotos de artículos de segunda mano, el Servicio elimina esta información al volver a guardarlas.',
+        'En las fotos y vídeos que subes a publicaciones y chats, el Servicio elimina al guardarlos el lugar donde se tomaron y la información del dispositivo. Solo se conservan la orientación y la información de color para que la foto se muestre correctamente. En las fotos de artículos de segunda mano, el Servicio elimina toda esta información al volver a guardarlas.',
       ],
     },
     {
