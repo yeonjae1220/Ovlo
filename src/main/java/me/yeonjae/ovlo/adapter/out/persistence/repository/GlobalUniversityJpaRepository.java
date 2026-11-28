@@ -95,12 +95,15 @@ public interface GlobalUniversityJpaRepository extends JpaRepository<GlobalUnive
     /**
      * 이메일 도메인으로 대학 역조회 (학교 이메일 검증용).
      * 데이터셋상 동일 domain을 가진 별개 대학이 존재할 수 있어 List 반환(1:N).
-     * 중복으로 숨긴 행의 domain 이 맞으면 그 행 대신 대표 행(canonical_id)을 돌려준다.
+     * 대표 domain 뿐 아니라 추가 도메인(global_university_domains, 옛 도메인 등)도 맞춰 본다.
+     * 중복으로 숨긴 행의 도메인이 맞으면 그 행 대신 대표 행(canonical_id)을 돌려준다.
      */
     @Query(value = """
             SELECT * FROM global_universities
-            WHERE id IN (SELECT COALESCE(canonical_id, id) FROM global_universities
-                         WHERE lower(domain) = lower(:domain))
+            WHERE id IN (SELECT COALESCE(g.canonical_id, g.id) FROM global_universities g
+                         WHERE lower(g.domain) = lower(:domain)
+                            OR g.id IN (SELECT d.global_univ_id FROM global_university_domains d
+                                        WHERE d.domain = lower(:domain)))
             """, nativeQuery = true)
     List<GlobalUniversityJpaEntity> findByDomainIgnoreCase(@Param("domain") String domain);
 }
