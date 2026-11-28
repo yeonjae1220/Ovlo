@@ -125,7 +125,7 @@ export const PRIVACY_DE: LegalDocument = {
       heading: '11. Maßnahmen zur Gewährleistung der Sicherheit',
       paragraphs: [
         'Passwörter werden ausschließlich als nicht entschlüsselbare Hashes gespeichert, Anmelde-Token werden als Hashes gespeichert, und die Übertragung wird mit HTTPS verschlüsselt. Der Zugriff von Administratoren wird durch eine gesonderte Authentifizierung und die Protokollierung der Zugriffe kontrolliert.',
-        'In Beiträgen und Chats hochgeladene Fotos werden im Original gespeichert, sodass Informationen im Foto, etwa der Aufnahmeort, erhalten bleiben können. Wenn dein Standort nicht erkennbar sein soll, entferne die Standortdaten des Fotos vor dem Hochladen. Fotos von Gebrauchtmarkt-Artikeln speichert der Dienst neu ab und entfernt dabei solche Informationen.',
+        'Bei in Beiträgen und Chats hochgeladenen Fotos und Videos entfernt der Dienst beim Speichern den Aufnahmeort und die Angaben zum Aufnahmegerät. Erhalten bleiben nur Ausrichtung und Farbinformationen, damit das Foto richtig angezeigt wird. Fotos von Gebrauchtmarkt-Artikeln speichert der Dienst neu ab und entfernt dabei alle solchen Informationen.',
       ],
     },
     {
