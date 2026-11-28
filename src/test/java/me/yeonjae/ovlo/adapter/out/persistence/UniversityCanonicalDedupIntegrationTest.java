@@ -241,7 +241,61 @@ class UniversityCanonicalDedupIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    @DisplayName("추가 도메인으로 이메일 역조회하면 그 대학이 나온다(대소문자 무시)")
+    void additionalDomainResolvesToUniversity() {
+        jdbc.update("INSERT INTO global_university_domains (global_univ_id, domain) VALUES (?, 'kuleuven.ac.be')",
+                canonicalId);
+        assertThat(domainLookupPort.findByEmailDomain("KULeuven.ac.be"))
+                .extracting(u -> u.getId().value())
+                .containsExactly(canonicalId);
+    }
+
+    @Test
+    @DisplayName("숨김 행의 추가 도메인으로 이메일 역조회하면 대표 행이 나온다")
+    void additionalDomainOfHiddenRowResolvesToCanonical() {
+        jdbc.update("INSERT INTO global_university_domains (global_univ_id, domain) VALUES (?, 'old.kuleuven.be')",
+                hiddenId);
+        assertThat(domainLookupPort.findByEmailDomain("old.kuleuven.be"))
+                .extracting(u -> u.getId().value())
+                .containsExactly(canonicalId);
+    }
+
+    @Test
+    @DisplayName("V65 는 대상 국내 대학의 대표 도메인을 바꾸고, 아직 메일을 받는 옛 도메인만 추가 도메인으로 남긴다")
+    void koreanDomainRepairKeepsOnlyLiveOldDomains() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_code, domain, website) VALUES "
+                + "(5647, 'Kyungpook National University', '한국', 'KR', 'kyungpook.ac.kr', 'http://www.kyungpook.ac.kr'), "
+                + "(5743, 'Yeungnam University', '한국', 'KR', 'yeungnam.ac.kr', 'http://www.yeungnam.ac.kr'), "
+                + "(5746, 'Yewon Arts University', '한국', 'KR', 'www.yewon.ac.kr', 'http://www.yewon.ac.kr')");
+        Long unrelated = insertGlobal("Yeungnam Decoy College", "yeungnam.ac.kr"); // 같은 옛 도메인, 다른 학교 → 그대로
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V65__fix_kr_university_email_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        assertThat(domainOf(5647L)).isEqualTo("knu.ac.kr");
+        assertThat(domainOf(5743L)).isEqualTo("yu.ac.kr");
+        assertThat(domainOf(5746L)).isEqualTo("yewon.ac.kr");
+        assertThat(domainOf(unrelated)).isEqualTo("yeungnam.ac.kr");
+        assertThat(jdbc.queryForList(
+                "SELECT domain FROM global_university_domains WHERE global_univ_id = 5647", String.class))
+                .containsExactly("kyungpook.ac.kr");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM global_university_domains WHERE global_univ_id IN (5743, 5746)", Long.class))
+                .isZero();
+        assertThat(domainLookupPort.findByEmailDomain("kyungpook.ac.kr"))
+                .extracting(u -> u.getId().value()).containsExactly(5647L);
+        assertThat(domainLookupPort.findByEmailDomain("knu.ac.kr"))
+                .extracting(u -> u.getId().value()).containsExactly(5647L);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private String domainOf(Long id) {
+        return jdbc.queryForObject("SELECT domain FROM global_universities WHERE id = ?", String.class, id);
+    }
 
     private Long insertGlobal(String nameEn, String domain) {
         return jdbc.queryForObject(
