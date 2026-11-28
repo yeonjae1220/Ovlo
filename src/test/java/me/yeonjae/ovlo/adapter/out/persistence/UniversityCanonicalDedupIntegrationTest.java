@@ -320,6 +320,40 @@ class UniversityCanonicalDedupIntegrationTest {
                 .extracting(u -> u.getId().value()).containsExactly(5660L);
     }
 
+    @Test
+    @DisplayName("V67 은 동의대 대표 행과 숨김 중복 행의 이름·도메인을 맞바꿔 대표 행이 현재 이름·도메인을 갖게 한다")
+    void dongEuiSwapGivesCanonicalTheCurrentNameAndDomain() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_code, domain, website) VALUES "
+                + "(5548, 'Dong Eui University', '한국', 'KR', 'dongeui.ac.kr', 'http://www.dongeui.ac.kr')");
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_code, domain, website, canonical_id) "
+                + "VALUES (5565, 'Dong-Eui University', '한국', 'KR', 'deu.ac.kr', 'http://www.deu.ac.kr', 5548)");
+        jdbc.update("INSERT INTO exchange_universities (id, name_en, name_ko, global_univ_id, country, country_code) VALUES "
+                + "(5680, 'Dong Eui University', '동의대학교', 5548, '한국', 'KR'), "
+                + "(5697, 'Dong-Eui University', '동의대학교', 5565, '한국', 'KR')");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V67__swap_dong_eui_duplicate.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        assertThat(nameOf(5548L)).isEqualTo("Dong-Eui University");
+        assertThat(domainOf(5548L)).isEqualTo("deu.ac.kr");
+        assertThat(nameOf(5565L)).isEqualTo("Dong Eui University");
+        assertThat(domainOf(5565L)).isEqualTo("dongeui.ac.kr");
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 5565", Long.class))
+                .isEqualTo(5548L);
+        assertThat(jdbc.queryForObject("SELECT name_en FROM exchange_universities WHERE id = 5680", String.class))
+                .isEqualTo("Dong-Eui University");
+        assertThat(jdbc.queryForObject("SELECT name_en FROM exchange_universities WHERE id = 5697", String.class))
+                .isEqualTo("Dong Eui University");
+        for (String domain : new String[] {"deu.ac.kr", "dongeui.ac.kr"}) {
+            assertThat(domainLookupPort.findByEmailDomain(domain))
+                    .extracting(u -> u.getId().value()).containsExactly(5548L);
+        }
+        assertThat(searchPort.search("Dong Eui", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(5548L);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private String nameOf(Long id) {
