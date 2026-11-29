@@ -411,6 +411,55 @@ class UniversityCanonicalDedupIntegrationTest {
                 .isEqualTo("Viet Nam");
     }
 
+    @Test
+    @DisplayName("V69 는 리포트가 있는 대학의 없는 도메인을 현재 도메인으로 옮기고, 남의 학교 도메인을 쓰던 중복 행을 바로잡는다")
+    void reportUniversityDomainRepairsAndForeignDomainDuplicate() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain, website) VALUES "
+                + "(1542, 'University of Melbourne', '호주', 'Australia', 'AU', 'unimelb.edu', 'http://www.unimelb.edu.au'), "
+                + "(7928, 'Kaohsiung Medical College', '대만', 'Taiwan', 'TW', 'kmc.edu.tw', 'http://www.kmc.edu.tw'), "
+                + "(1816, 'Universidad Católica Boliviana, La Paz', '볼리비아', 'Bolivia', 'BO', 'ucb.edu.bo', NULL), "
+                + "(1815, 'Universidad Católica Boliviana, Cochabamba', '볼리비아', 'Bolivia', 'BO', 'ucbcba.edu.bo', NULL), "
+                + "(7831, 'University of Applied Sciences Chur', '스위스', 'Switzerland', 'CH', 'fh-htachur.ch', NULL), "
+                + "(7875, 'HTW Chur - University of Applied Sciences HTW Chur', '스위스', 'Switzerland', 'CH', 'fh-htwchur.ch', NULL), "
+                + "(8455, 'Staffordshire University', '영국', 'United Kingdom', 'GB', 'staffs.ac.uk', NULL), "
+                + "(10131, 'City St George''s, University of London', '영국', 'United Kingdom', 'GB', 'citystgeorges.ac.uk', NULL), "
+                + "(10132, 'City St George''s, University of London (II)', '영국', 'United Kingdom', 'GB', 'student.staffs.ac.uk', NULL)");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V69__fix_report_university_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 없는 도메인 → 현재 도메인, 학생 메일 서브도메인은 추가 도메인
+        assertThat(domainOf(1542L)).isEqualTo("unimelb.edu.au");
+        assertThat(domainLookupPort.findByEmailDomain("student.unimelb.edu.au"))
+                .extracting(u -> u.getId().value()).containsExactly(1542L);
+        // 교명 변경, 옛 이름은 별칭
+        assertThat(nameOf(7928L)).isEqualTo("Kaohsiung Medical University");
+        assertThat(domainOf(7928L)).isEqualTo("kmu.edu.tw");
+        assertThat(searchPort.search("Kaohsiung Medical College", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(7928L);
+        // 같은 대학의 다른 캠퍼스는 메일 도메인을 함께 쓴다(본교에서 고른다)
+        assertThat(domainOf(1815L)).isEqualTo("ucb.edu.bo");
+        assertThat(domainLookupPort.findByEmailDomain("ucb.edu.bo"))
+                .extracting(u -> u.getId().value()).containsExactlyInAnyOrder(1815L, 1816L);
+        // 리포트가 있는 행이 대표, 같은 학교의 다른 행은 숨긴다
+        assertThat(nameOf(7831L)).isEqualTo("University of Applied Sciences of the Grisons");
+        assertThat(domainOf(7831L)).isEqualTo("fhgr.ch");
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 7875", Long.class))
+                .isEqualTo(7831L);
+        assertThat(domainLookupPort.findByEmailDomain("fh-htwchur.ch"))
+                .extracting(u -> u.getId().value()).containsExactly(7831L);
+        // Staffordshire 학생 도메인을 쓰던 City St George's 중복 행: 자기 학교 옛 도메인으로 옮기고 숨긴다
+        assertThat(domainOf(10132L)).isEqualTo("city.ac.uk");
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 10132", Long.class))
+                .isEqualTo(10131L);
+        assertThat(domainLookupPort.findByEmailDomain("student.staffs.ac.uk"))
+                .extracting(u -> u.getId().value()).containsExactly(8455L);
+        assertThat(domainLookupPort.findByEmailDomain("city.ac.uk"))
+                .extracting(u -> u.getId().value()).containsExactly(10131L);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private String nameOf(Long id) {
