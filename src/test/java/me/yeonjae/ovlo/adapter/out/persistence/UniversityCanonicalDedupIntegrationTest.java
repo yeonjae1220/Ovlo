@@ -629,6 +629,61 @@ class UniversityCanonicalDedupIntegrationTest {
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
+    @Test
+    void reresearchedDomainsRenamesMergersClosuresAndForeignDomain() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain) VALUES "
+                + "(4848, 'Akita University of Economics and Law', '일본', 'Japan', 'JP', 'akeihou-u.ac.jp'), "
+                + "(5446, 'Karaganda Buketov University', '카자흐스탄', 'Kazakhstan', 'KZ', 'ku.edu.kz'), "
+                + "(5447, 'North Kazakhstan State University', '카자흐스탄', 'Kazakhstan', 'KZ', 'nkzu.kz'), "
+                + "(5232, 'Saga University', '일본', 'Japan', 'JP', 'saga-u.ac.jp'), "
+                + "(5230, 'Saga Medical School', '일본', 'Japan', 'JP', 'saga-med.ac.jp'), "
+                + "(5259, 'Shimane University', '일본', 'Japan', 'JP', 'shimane-u.ac.jp'), "
+                + "(5258, 'Shimane University, Faculty of Medicine', '일본', 'Japan', 'JP', 'shimane-med.ac.jp'), "
+                + "(5046, 'Kochi University', '일본', 'Japan', 'JP', 'kochi-u.ac.jp'), "
+                + "(5044, 'Kochi Medical School', '일본', 'Japan', 'JP', 'kochi-ms.ac.jp'), "
+                + "(4903, 'Eichi University', '일본', 'Japan', 'JP', 'eichi-u.ac.jp'), "
+                + "(5112, 'Matsusaka University', '일본', 'Japan', 'JP', 'mie-chukyo-u.ac.jp'), "
+                + "(1742, 'Minsk State Linguistic University', '벨라루스', 'Belarus', 'BY', 'mslu.by'), "
+                + "(99999, 'Belarusian State University of Foreign Languages', '벨라루스', 'Belarus', 'BY', 'bsufl-other.by')");
+        insertPublishedReport(5044L);   // 리포트가 있으면 숨기지 않는다
+        insertPublishedReport(5112L);   // 리포트가 있으면 폐교 표시도 하지 않는다
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V74__fix_reresearched_university_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 교명 변경 + 새 도메인, 옛 이름은 별칭으로 검색된다
+        assertThat(domainOf(4848L)).isEqualTo("nau.ac.jp");
+        assertThat(nameOf(4848L)).isEqualTo("North Asia University");
+        assertThat(searchPort.search("Akita University of Economics", null, 0, 20))
+                .extracting(u -> u.getId().value()).contains(4848L);
+        // 같은 이름이 이미 있으면 이름은 그대로, 도메인만 바뀐다
+        assertThat(nameOf(1742L)).isEqualTo("Minsk State Linguistic University");
+        assertThat(domainOf(1742L)).isEqualTo("bsufl.by");
+        // 남의 도메인: 5446 이 먼저 비켜야 5447 이 ku.edu.kz 를 받는다
+        assertThat(domainOf(5446L)).isEqualTo("buketov.kz");
+        assertThat(domainOf(5447L)).isEqualTo("ku.edu.kz");
+        assertThat(domainLookupPort.findByEmailDomain("ku.edu.kz"))
+                .extracting(u -> u.getId().value()).containsExactly(5447L);
+        // 후속 학교 아래로 숨김 + 후속 학교가 메일 도메인을 받는다
+        assertThat(canonicalOf(5230L)).isEqualTo(5232L);
+        assertThat(domainOf(5232L)).isEqualTo("edu.cc.saga-u.ac.jp");
+        assertThat(domainLookupPort.findByEmailDomain("cc.saga-u.ac.jp"))
+                .extracting(u -> u.getId().value()).containsExactly(5232L);
+        assertThat(domainLookupPort.findByEmailDomain("saga-med.ac.jp"))
+                .extracting(u -> u.getId().value()).containsExactly(5232L);
+        assertThat(canonicalOf(5258L)).isEqualTo(5259L);
+        assertThat(domainLookupPort.findByEmailDomain("med.shimane-u.ac.jp"))
+                .extracting(u -> u.getId().value()).containsExactly(5259L);
+        assertThat(canonicalOf(5044L)).isNull();
+        // 폐교
+        assertThat(jdbc.queryForObject("SELECT inactive_reason FROM global_universities WHERE id = 4903", String.class))
+                .isEqualTo("CLOSED");
+        assertThat(jdbc.queryForObject("SELECT inactive_reason FROM global_universities WHERE id = 5112", String.class))
+                .isNull();
+    }
+
     private Long canonicalOf(Long id) {
         return jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = ?", Long.class, id);
     }
