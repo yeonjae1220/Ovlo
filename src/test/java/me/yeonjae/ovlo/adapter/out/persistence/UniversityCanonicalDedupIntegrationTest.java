@@ -563,7 +563,75 @@ class UniversityCanonicalDedupIntegrationTest {
                 .isEqualTo(2256L);
     }
 
+    @Test
+    void researchedDomainRepairsMergersAndForeignDomains() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain) VALUES "
+                + "(244, 'Briar Cliff College', '미국', 'United States', 'US', 'briar-cliff.edu'), "
+                + "(434, 'Fitchburg State College', '미국', 'United States', 'US', 'fsc.edu'), "
+                + "(99434, 'Fitchburg Squatter', '미국', 'United States', 'US', 'fitchburgstate.edu'), "
+                + "(10146, 'Dallas College', '미국', 'United States', 'US', 'dallascollege.edu'), "
+                + "(9482, 'Brookhaven College', '미국', 'United States', 'US', 'brookhavencollege.edu'), "
+                + "(9483, 'Cedar Valley College', '미국', 'United States', 'US', 'cedarvalleycollege.edu'), "
+                + "(7435, 'Higher Institute of Agriculture and Animal Husbandry', '르완다', 'Rwanda', 'RW', 'isae.ac.rw'), "
+                + "(7439, 'National University of Rwanda', '르완다', 'Rwanda', 'RW', 'nur.ac.rw'), "
+                + "(921, 'St. John''s College - Santa Fe', '미국', 'United States', 'US', 'sjcsf.edu'), "
+                + "(922, 'St. Joseph College (CT)', '미국', 'United States', 'US', 'sjc.edu'), "
+                + "(8169, 'Mimar Sinan University', '튀르키예', 'Turkey', 'TR', 'msu.edu.tr'), "
+                + "(8679, 'Mimar Sinan Fine Arts University', '튀르키예', 'Turkey', 'TR', 'msgsu.edu.tr'), "
+                + "(8666, 'Air Force Academy', '튀르키예', 'Turkey', 'TR', 'hho.edu.tr'), "
+                + "(7936, 'National Chung Hsing University, Taipei', '대만', 'Taiwan', 'TW', 'nchulc.edu.tw'), "
+                + "(7964, 'National Taipei University', '대만', 'Taiwan', 'TW', 'ntpu.edu.tw'), "
+                + "(3809, 'Pontifcia Università Gregoriana', '바티칸', 'Holy See', 'VA', 'unigre.urbe.it'), "
+                + "(4792, 'Pontifica Università Gregoriana', '이탈리아', 'Italy', 'IT', 'unigre.it'), "
+                + "(1816, 'Universidad Católica Boliviana, La Paz', '볼리비아', 'Bolivia', 'BO', 'ucb.edu.bo'), "
+                + "(1817, 'Universidad Católica Boliviana, Santa Cruz', '볼리비아', 'Bolivia', 'BO', 'ucbscz.edu.bo')");
+        insertPublishedReport(9483L);
+        insertPublishedReport(8169L);
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V72__fix_researched_university_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 교명 변경: 새 도메인·새 이름, 옛 이름은 별칭으로 검색된다
+        assertThat(domainOf(244L)).isEqualTo("briarcliff.edu");
+        assertThat(nameOf(244L)).isEqualTo("Briar Cliff University");
+        assertThat(searchPort.search("Briar Cliff College", null, 0, 20))
+                .extracting(u -> u.getId().value()).contains(244L);
+        // 새 도메인을 다른 행이 이미 쓰면 건드리지 않는다
+        assertThat(domainOf(434L)).isEqualTo("fsc.edu");
+        // 통합된 학교: 후속 학교 아래로 숨는다. 리포트가 있는 행은 숨기지 않는다.
+        assertThat(canonicalOf(9482L)).isEqualTo(10146L);
+        assertThat(canonicalOf(9483L)).isNull();
+        // 같은 후속 학교로 합쳐진 행끼리: 대표 행이 새 도메인·이름을 받고 나머지는 그 아래로
+        assertThat(domainOf(7435L)).isEqualTo("ur.ac.rw");
+        assertThat(nameOf(7435L)).isEqualTo("University of Rwanda");
+        assertThat(canonicalOf(7439L)).isEqualTo(7435L);
+        assertThat(domainLookupPort.findByEmailDomain("nur.ac.rw"))
+                .extracting(u -> u.getId().value()).containsExactly(7435L);
+        // 남의 학교 도메인을 갖던 행
+        assertThat(domainOf(922L)).isEqualTo("usj.edu");
+        assertThat(domainOf(921L)).isEqualTo("sjc.edu");
+        assertThat(domainOf(8169L)).isEqualTo("msgsu.edu.tr");
+        assertThat(canonicalOf(8679L)).isEqualTo(8169L);
+        assertThat(domainLookupPort.findByEmailDomain("msgsu.edu.tr"))
+                .extracting(u -> u.getId().value()).containsExactly(8169L);
+        assertThat(domainOf(8666L)).isEqualTo("msu.edu.tr");
+        assertThat(nameOf(8666L)).isEqualTo("National Defence University");
+        assertThat(domainLookupPort.findByEmailDomain("msu.edu.tr"))
+                .extracting(u -> u.getId().value()).containsExactly(8666L);
+        // 옛 캠퍼스·나라가 다른 중복
+        assertThat(canonicalOf(7936L)).isEqualTo(7964L);
+        assertThat(canonicalOf(3809L)).isEqualTo(4792L);
+        // 같은 대학 다른 캠퍼스는 학교 공용 메일을 함께 쓴다
+        assertThat(domainOf(1817L)).isEqualTo("ucb.edu.bo");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private Long canonicalOf(Long id) {
+        return jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = ?", Long.class, id);
+    }
 
     private String nameOf(Long id) {
         return jdbc.queryForObject("SELECT name_en FROM global_universities WHERE id = ?", String.class, id);
