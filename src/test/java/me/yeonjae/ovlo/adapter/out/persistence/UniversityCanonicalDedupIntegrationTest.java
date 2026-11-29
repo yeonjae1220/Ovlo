@@ -460,6 +460,52 @@ class UniversityCanonicalDedupIntegrationTest {
                 .extracting(u -> u.getId().value()).containsExactly(10131L);
     }
 
+    @Test
+    @DisplayName("V70 은 죽은 도메인을 교체하고, 누구나 살 수 있는 빈 도메인은 비우고, 같은 학교 중복을 숨긴다")
+    void remainingDomainRepairsReplaceClearAndHide() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain, website) VALUES "
+                + "(9282, 'CUNY Macauly Honors College', '미국', 'United States', 'US', 'macauly.cuny.edu', 'https://macaulay.cuny.edu'), "
+                + "(3494, 'Fachhochschule Heilbronn, Hochschule für Technik und Wirtschaft', '독일', 'Germany', 'DE', "
+                + "  'fh-heilbronn.de', 'http://www.fh-heilbronn.de'), "
+                + "(7106, 'University of Oradea', '루마니아', 'Romania', 'RO', 'uoradea.ro', NULL), "
+                + "(7073, 'Oradea University', '루마니아', 'Romania', 'RO', 'oradeauniversity.co', NULL), "
+                + "(7052, 'Universidad de Puerto Rico', '푸에르토리코', 'Puerto Rico', 'PR', 'upr.clu.edu', NULL), "
+                + "(1110, 'University of Puerto Rico', '미국', 'United States', 'US', 'upr.edu', NULL), "
+                + "(4083, 'University of Lucknow', '인도', 'India', 'IN', 'lucknowuniv.org', NULL), "
+                + "(4010, 'Indian Institute of Information Technology, Guwahati', '인도', 'India', 'IN', 'iiitg.ac.in', "
+                + "  'http://www.iimtrichy.ac.in')");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V70__fix_remaining_university_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 웹사이트가 가리키던 현재 도메인으로
+        assertThat(domainOf(9282L)).isEqualTo("macaulay.cuny.edu");
+        // 옛 FH → 현재 Hochschule, 옛 이름은 별칭
+        assertThat(domainOf(3494L)).isEqualTo("hs-heilbronn.de");
+        assertThat(nameOf(3494L)).isEqualTo("Hochschule Heilbronn");
+        assertThat(searchPort.search("Fachhochschule Heilbronn", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(3494L);
+        // 같은 학교 중복: 누구나 살 수 있던 도메인은 대표 행 도메인으로 바꾼 뒤 숨긴다
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 7073", Long.class))
+                .isEqualTo(7106L);
+        assertThat(domainLookupPort.findByEmailDomain("oradeauniversity.co")).isEmpty();
+        // 국가 코드가 잘못 들어간 중복은 리포트가 있는 행 아래로
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 1110", Long.class))
+                .isEqualTo(7052L);
+        assertThat(domainLookupPort.findByEmailDomain("upr.edu"))
+                .extracting(u -> u.getId().value()).containsExactly(7052L);
+        // 누구나 등록할 수 있는 미등록 도메인은 비운다(검색에는 그대로)
+        assertThat(domainOf(4083L)).isNull();
+        assertThat(domainLookupPort.findByEmailDomain("lucknowuniv.org")).isEmpty();
+        assertThat(searchPort.search("University of Lucknow", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(4083L);
+        // 다른 학교를 가리키던 웹사이트
+        assertThat(jdbc.queryForObject("SELECT website FROM global_universities WHERE id = 4010", String.class))
+                .isEqualTo("https://www.iiitg.ac.in");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private String nameOf(Long id) {
