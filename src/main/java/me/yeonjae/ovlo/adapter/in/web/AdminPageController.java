@@ -1,8 +1,8 @@
 package me.yeonjae.ovlo.adapter.in.web;
 
 import lombok.RequiredArgsConstructor;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminMemberResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminUniversityResponse;
+import me.yeonjae.ovlo.application.dto.result.AdminMemberResult;
+import me.yeonjae.ovlo.application.dto.result.AdminUniversityResult;
 import me.yeonjae.ovlo.application.dto.command.AdminWithdrawMemberCommand;
 import me.yeonjae.ovlo.application.dto.command.CreateOfficeCommand;
 import me.yeonjae.ovlo.application.dto.command.InviteOfficeStaffCommand;
@@ -59,7 +59,7 @@ public class AdminPageController {
 
     @GetMapping("/members")
     public String members(@RequestParam(defaultValue = "0") int page, Model model) {
-        Page<AdminMemberResponse> memberPage = adminService.getMembers(
+        Page<AdminMemberResult> memberPage = adminService.getMembers(
                 PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "id")));
         model.addAttribute("members", memberPage.getContent());
         model.addAttribute("currentPage", page);
@@ -171,7 +171,7 @@ public class AdminPageController {
     /** 대학 자동완성용 JSON 검색(admin 세션 체인 하위 — 페이지에서 fetch). */
     @GetMapping("/verifications/universities")
     @ResponseBody
-    public List<AdminUniversityResponse> searchUniversities(
+    public List<AdminUniversityResult> searchUniversities(
             @RequestParam(required = false, defaultValue = "") String q) {
         if (q.isBlank()) {
             return List.of();

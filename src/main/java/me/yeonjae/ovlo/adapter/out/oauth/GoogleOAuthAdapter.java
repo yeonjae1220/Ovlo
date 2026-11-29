@@ -4,10 +4,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import me.yeonjae.ovlo.application.dto.result.GoogleUserProfile;
 import me.yeonjae.ovlo.application.port.out.oauth.GoogleOAuthPort;
 import me.yeonjae.ovlo.domain.auth.exception.AuthException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -15,21 +18,27 @@ import org.springframework.web.client.RestClientResponseException;
 public class GoogleOAuthAdapter implements GoogleOAuthPort {
 
     private final RestClient restClient;
+    private final String clientId;
+    private final String clientSecret;
+    private final String tokenUri;
+    private final String userinfoUri;
 
-    @Value("${google.oauth2.client-id}")
-    private String clientId;
+    @Autowired
+    public GoogleOAuthAdapter(@Value("${google.oauth2.client-id}") String clientId,
+                              @Value("${google.oauth2.client-secret}") String clientSecret,
+                              @Value("${google.oauth2.token-uri}") String tokenUri,
+                              @Value("${google.oauth2.userinfo-uri}") String userinfoUri) {
+        this(RestClient.builder(), clientId, clientSecret, tokenUri, userinfoUri);
+    }
 
-    @Value("${google.oauth2.client-secret}")
-    private String clientSecret;
-
-    @Value("${google.oauth2.token-uri}")
-    private String tokenUri;
-
-    @Value("${google.oauth2.userinfo-uri}")
-    private String userinfoUri;
-
-    public GoogleOAuthAdapter() {
-        this.restClient = RestClient.create();
+    // 테스트 전용 — MockRestServiceServer 를 RestClient.Builder 에 묶어 HTTP 를 검증한다
+    GoogleOAuthAdapter(RestClient.Builder restClientBuilder, String clientId, String clientSecret,
+                       String tokenUri, String userinfoUri) {
+        this.restClient = restClientBuilder.build();
+        this.clientId = clientId;
+        this.clientSecret = clientSecret;
+        this.tokenUri = tokenUri;
+        this.userinfoUri = userinfoUri;
     }
 
     @Override
@@ -44,16 +53,18 @@ public class GoogleOAuthAdapter implements GoogleOAuthPort {
     }
 
     private GoogleTokenResponse exchangeAuthCode(String authCode, String redirectUri) {
-        String body = "code=" + authCode
-                + "&client_id=" + clientId
-                + "&client_secret=" + clientSecret
-                + "&redirect_uri=" + redirectUri
-                + "&grant_type=authorization_code";
+        // 문자열로 이어 붙이면 인가 코드·redirect_uri 의 '&'·'+'·'=' 가 파라미터를 깨뜨린다 — 폼 인코딩에 맡긴다
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("code", authCode);
+        form.add("client_id", clientId);
+        form.add("client_secret", clientSecret);
+        form.add("redirect_uri", redirectUri);
+        form.add("grant_type", "authorization_code");
 
         return restClient.post()
                 .uri(tokenUri)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(body)
+                .body(form)
                 .retrieve()
                 .body(GoogleTokenResponse.class);
     }

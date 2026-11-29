@@ -1,6 +1,6 @@
 package me.yeonjae.ovlo.adapter.in.web;
 
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminStatsResponse;
+import me.yeonjae.ovlo.application.dto.result.AdminStatsResult;
 import me.yeonjae.ovlo.application.service.admin.AdminService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +26,7 @@ public class InternalConsoleController {
 
     @GetMapping("/summary")
     public Map<String, Object> summary() {
-        AdminStatsResponse stats = adminService.getStats();
+        AdminStatsResult stats = adminService.getStats();
         return Map.of(
                 "totalUsers", stats.totalMembers(),
                 "usage", List.of(

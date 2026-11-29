@@ -58,13 +58,6 @@ public class AuthSession {
         return revoked || !expiresAt.isAfter(Instant.now());
     }
 
-    public void revoke() {
-        if (this.revoked) {
-            throw new IllegalStateException("이미 무효화된 세션입니다");
-        }
-        this.revoked = true;
-    }
-
     public void rotate(String newToken, Instant newExpiry) {
         Objects.requireNonNull(newToken, "새 리프레시 토큰은 null일 수 없습니다");
         Objects.requireNonNull(newExpiry, "새 만료 시간은 null일 수 없습니다");

@@ -74,7 +74,7 @@ public class VideoReview {
         this.qualityScore = builder.qualityScore;
         this.summary = builder.summary;
         this.exchangeInfo = builder.exchangeInfo;
-        this.tags = builder.tags;
+        this.tags = builder.tags == null ? null : builder.tags.clone();
         this.direction = builder.direction;
     }
 
@@ -191,6 +191,6 @@ public class VideoReview {
     public Double getQualityScore()                       { return qualityScore; }
     public String getSummary()                            { return summary; }
     public String getExchangeInfo()                       { return exchangeInfo; }
-    public String[] getTags()                             { return tags; }
+    public String[] getTags()                             { return tags == null ? null : tags.clone(); }
     public String getDirection()                          { return direction; }
 }

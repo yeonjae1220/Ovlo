@@ -93,35 +93,8 @@ class AuthSessionTest {
         @Test
         @DisplayName("revoke된 세션은 만료된 것으로 간주한다")
         void shouldBeExpired_whenRevoked() {
-            AuthSession session = AuthSession.create(memberId, refreshToken, futureExpiry);
-            session.revoke();
+            AuthSession session = revokedSession();
             assertThat(session.isExpired()).isTrue();
-        }
-    }
-
-    @Nested
-    @DisplayName("무효화(revoke)")
-    class Revoke {
-
-        @Test
-        @DisplayName("세션을 revoke하면 isRevoked가 true가 된다")
-        void shouldRevoke_successfully() {
-            AuthSession session = AuthSession.create(memberId, refreshToken, futureExpiry);
-
-            session.revoke();
-
-            assertThat(session.isRevoked()).isTrue();
-        }
-
-        @Test
-        @DisplayName("이미 revoke된 세션을 다시 revoke하면 예외가 발생한다")
-        void shouldThrow_whenAlreadyRevoked() {
-            AuthSession session = AuthSession.create(memberId, refreshToken, futureExpiry);
-            session.revoke();
-
-            assertThatThrownBy(() -> session.revoke())
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("이미 무효화된 세션입니다");
         }
     }
 
@@ -145,8 +118,7 @@ class AuthSessionTest {
         @Test
         @DisplayName("만료된(revoked) 세션은 rotate할 수 없다")
         void shouldThrow_whenRevokedSession() {
-            AuthSession session = AuthSession.create(memberId, refreshToken, futureExpiry);
-            session.revoke();
+            AuthSession session = revokedSession();
 
             assertThatThrownBy(() -> session.rotate("new-token", futureExpiry))
                     .isInstanceOf(IllegalStateException.class)
@@ -172,5 +144,9 @@ class AuthSessionTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("만료 시간은 현재 이후여야 합니다");
         }
+    }
+
+    private AuthSession revokedSession() {
+        return AuthSession.restore(AuthSessionId.generate(), memberId, refreshToken, futureExpiry, true);
     }
 }

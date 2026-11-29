@@ -1,6 +1,6 @@
 package me.yeonjae.ovlo.application.service.admin;
 
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminMemberResponse;
+import me.yeonjae.ovlo.application.dto.result.AdminMemberResult;
 import me.yeonjae.ovlo.application.port.out.board.SearchBoardPort;
 import me.yeonjae.ovlo.application.port.out.member.LoadMemberPort;
 import me.yeonjae.ovlo.application.port.out.member.SaveMemberPort;
@@ -53,9 +53,9 @@ class AdminServiceMemberSearchTest {
         given(loadMemberPort.findByEmail("kim")).willReturn(Optional.of(emailMatch));
         given(loadMemberPort.searchByNickname("kim", 2)).willReturn(List.of(nicknameMatch, emailMatch));
 
-        List<AdminMemberResponse> results = adminService.searchMembers(" kim ", 2);
+        List<AdminMemberResult> results = adminService.searchMembers(" kim ", 2);
 
-        assertThat(results).extracting(AdminMemberResponse::id).containsExactly(1L, 2L);
+        assertThat(results).extracting(AdminMemberResult::id).containsExactly(1L, 2L);
     }
 
     private Member member(long id, String nickname, String email) {

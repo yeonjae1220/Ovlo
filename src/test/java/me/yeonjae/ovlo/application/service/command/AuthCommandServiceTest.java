@@ -12,6 +12,7 @@ import me.yeonjae.ovlo.application.port.out.member.LoadMemberPort;
 import me.yeonjae.ovlo.application.port.out.office.LoadOfficeMembershipPort;
 import me.yeonjae.ovlo.domain.auth.exception.AuthException;
 import me.yeonjae.ovlo.domain.auth.model.AuthSession;
+import me.yeonjae.ovlo.domain.auth.model.AuthSessionId;
 import me.yeonjae.ovlo.domain.auth.model.RefreshRotationOutcome;
 import me.yeonjae.ovlo.domain.member.model.MemberId;
 import me.yeonjae.ovlo.shared.security.JwtTokenProvider;
@@ -364,9 +365,8 @@ class AuthCommandServiceTest {
         void shouldThrow_whenSessionExpired() {
             MemberId memberId = new MemberId(1L);
             String refreshToken = "old-token";
-            AuthSession session = AuthSession.create(memberId, refreshToken,
-                    Instant.now().plus(7, ChronoUnit.DAYS));
-            session.revoke(); // 강제 만료
+            AuthSession session = AuthSession.restore(AuthSessionId.generate(), memberId, refreshToken,
+                    Instant.now().plus(7, ChronoUnit.DAYS), true); // revoked 상태로 복원
 
             given(tokenStorePort.findByRefreshToken(refreshToken)).willReturn(Optional.of(session));
 
