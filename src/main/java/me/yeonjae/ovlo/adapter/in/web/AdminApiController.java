@@ -4,11 +4,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import me.yeonjae.ovlo.adapter.in.web.dto.request.UpdateMemberRoleRequest;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminBoardResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminMemberResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminPostResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminStatsResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminUniversityResponse;
+import me.yeonjae.ovlo.application.dto.result.AdminBoardResult;
+import me.yeonjae.ovlo.application.dto.result.AdminMemberResult;
+import me.yeonjae.ovlo.application.dto.result.AdminPostResult;
+import me.yeonjae.ovlo.application.dto.result.AdminStatsResult;
+import me.yeonjae.ovlo.application.dto.result.AdminUniversityResult;
 import me.yeonjae.ovlo.application.service.admin.AdminService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,14 +30,14 @@ public class AdminApiController {
 
     @Operation(summary = "전체 회원 목록 조회")
     @GetMapping("/members")
-    public ResponseEntity<Page<AdminMemberResponse>> getMembers(
+    public ResponseEntity<Page<AdminMemberResult>> getMembers(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(adminService.getMembers(pageable));
     }
 
     @Operation(summary = "회원 역할 변경")
     @PatchMapping("/members/{id}/role")
-    public ResponseEntity<AdminMemberResponse> updateMemberRole(
+    public ResponseEntity<AdminMemberResult> updateMemberRole(
             @PathVariable Long id,
             @Valid @RequestBody UpdateMemberRoleRequest request) {
         return ResponseEntity.ok(adminService.updateMemberRole(id, request.role()));
@@ -45,28 +45,28 @@ public class AdminApiController {
 
     @Operation(summary = "전체 게시판 목록 조회")
     @GetMapping("/boards")
-    public ResponseEntity<Page<AdminBoardResponse>> getBoards(
+    public ResponseEntity<Page<AdminBoardResult>> getBoards(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(adminService.getBoards(pageable));
     }
 
     @Operation(summary = "전체 게시글 목록 조회")
     @GetMapping("/posts")
-    public ResponseEntity<Page<AdminPostResponse>> getPosts(
+    public ResponseEntity<Page<AdminPostResult>> getPosts(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(adminService.getPosts(pageable));
     }
 
     @Operation(summary = "전체 대학교 목록 조회")
     @GetMapping("/universities")
-    public ResponseEntity<Page<AdminUniversityResponse>> getUniversities(
+    public ResponseEntity<Page<AdminUniversityResult>> getUniversities(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(adminService.getUniversities(pageable));
     }
 
     @Operation(summary = "전체 통계 조회")
     @GetMapping("/stats")
-    public ResponseEntity<AdminStatsResponse> getStats() {
+    public ResponseEntity<AdminStatsResult> getStats() {
         return ResponseEntity.ok(adminService.getStats());
     }
 }

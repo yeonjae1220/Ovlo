@@ -1,10 +1,10 @@
 package me.yeonjae.ovlo.application.service.admin;
 
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminBoardResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminMemberResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminPostResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminStatsResponse;
-import me.yeonjae.ovlo.adapter.in.web.dto.response.AdminUniversityResponse;
+import me.yeonjae.ovlo.application.dto.result.AdminBoardResult;
+import me.yeonjae.ovlo.application.dto.result.AdminMemberResult;
+import me.yeonjae.ovlo.application.dto.result.AdminPostResult;
+import me.yeonjae.ovlo.application.dto.result.AdminStatsResult;
+import me.yeonjae.ovlo.application.dto.result.AdminUniversityResult;
 import me.yeonjae.ovlo.application.port.out.board.SearchBoardPort;
 import me.yeonjae.ovlo.application.port.out.member.LoadMemberPort;
 import me.yeonjae.ovlo.application.port.out.member.SaveMemberPort;
@@ -51,17 +51,17 @@ public class AdminService {
         this.searchUniversityPort = searchUniversityPort;
     }
 
-    public Page<AdminMemberResponse> getMembers(Pageable pageable) {
-        return loadMemberPort.findAll(pageable).map(AdminMemberResponse::of);
+    public Page<AdminMemberResult> getMembers(Pageable pageable) {
+        return loadMemberPort.findAll(pageable).map(AdminMemberResult::of);
     }
 
     /** 단건 회원 조회(인증 관리 헤더용). */
-    public java.util.Optional<AdminMemberResponse> findMember(Long memberId) {
-        return loadMemberPort.findById(new MemberId(memberId)).map(AdminMemberResponse::of);
+    public java.util.Optional<AdminMemberResult> findMember(Long memberId) {
+        return loadMemberPort.findById(new MemberId(memberId)).map(AdminMemberResult::of);
     }
 
     /** 닉네임 부분일치 + 이메일 완전일치로 회원 검색(인증 발급 대상 선택용). */
-    public List<AdminMemberResponse> searchMembers(String keyword, int limit) {
+    public List<AdminMemberResult> searchMembers(String keyword, int limit) {
         String kw = keyword == null ? "" : keyword.trim();
         if (kw.isEmpty()) {
             return List.of();
@@ -73,14 +73,14 @@ public class AdminService {
         for (Member m : loadMemberPort.searchByNickname(kw, limit)) {
             byId.putIfAbsent(m.getId().value(), m);
         }
-        return byId.values().stream().limit(limit).map(AdminMemberResponse::of).toList();
+        return byId.values().stream().limit(limit).map(AdminMemberResult::of).toList();
     }
 
     @Transactional
-    public AdminMemberResponse updateMemberRole(Long memberId, MemberRole role) {
+    public AdminMemberResult updateMemberRole(Long memberId, MemberRole role) {
         Member member = findMemberOrThrow(memberId);
         member.updateRole(role);
-        return AdminMemberResponse.of(saveMemberPort.save(member));
+        return AdminMemberResult.of(saveMemberPort.save(member));
     }
 
     @Transactional
@@ -106,41 +106,41 @@ public class AdminService {
         savePostPort.save(post);
     }
 
-    public Page<AdminBoardResponse> getBoards(Pageable pageable) {
+    public Page<AdminBoardResult> getBoards(Pageable pageable) {
         // HIGH-4 fix: int 캐스팅 제거 — long 유지
         long offset = pageable.getOffset();
         int limit = pageable.getPageSize();
         var boards = searchBoardPort.search("", null, null, (int) Math.min(offset, Integer.MAX_VALUE), limit);
         long total = searchBoardPort.count("", null, null);
-        return new PageImpl<>(boards.stream().map(AdminBoardResponse::of).toList(), pageable, total);
+        return new PageImpl<>(boards.stream().map(AdminBoardResult::of).toList(), pageable, total);
     }
 
-    public Page<AdminPostResponse> getPosts(Pageable pageable) {
+    public Page<AdminPostResult> getPosts(Pageable pageable) {
         long offset = pageable.getOffset();
         int limit = pageable.getPageSize();
         var posts = loadPostPort.findAll((int) Math.min(offset, Integer.MAX_VALUE), limit);
         long total = loadPostPort.count();
-        return new PageImpl<>(posts.stream().map(AdminPostResponse::of).toList(), pageable, total);
+        return new PageImpl<>(posts.stream().map(AdminPostResult::of).toList(), pageable, total);
     }
 
     /** 관리자 인증 발급 폼의 대학 선택용 — 키워드 검색(최대 limit건). */
-    public List<AdminUniversityResponse> searchUniversities(String keyword, int limit) {
+    public List<AdminUniversityResult> searchUniversities(String keyword, int limit) {
         String kw = keyword == null ? "" : keyword.trim();
         return searchUniversityPort.search(kw, null, 0, limit).stream()
-                .map(AdminUniversityResponse::of)
+                .map(AdminUniversityResult::of)
                 .toList();
     }
 
-    public Page<AdminUniversityResponse> getUniversities(Pageable pageable) {
+    public Page<AdminUniversityResult> getUniversities(Pageable pageable) {
         long offset = pageable.getOffset();
         int limit = pageable.getPageSize();
         var universities = searchUniversityPort.search("", null, (int) Math.min(offset, Integer.MAX_VALUE), limit);
         long total = searchUniversityPort.count("", null);
-        return new PageImpl<>(universities.stream().map(AdminUniversityResponse::of).toList(), pageable, total);
+        return new PageImpl<>(universities.stream().map(AdminUniversityResult::of).toList(), pageable, total);
     }
 
-    public AdminStatsResponse getStats() {
-        return new AdminStatsResponse(
+    public AdminStatsResult getStats() {
+        return new AdminStatsResult(
                 loadMemberPort.count(),
                 searchBoardPort.count("", null, null),
                 loadPostPort.count(),

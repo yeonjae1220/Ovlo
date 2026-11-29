@@ -1,8 +1,8 @@
-package me.yeonjae.ovlo.adapter.in.web.dto.response;
+package me.yeonjae.ovlo.application.dto.result;
 
 import me.yeonjae.ovlo.domain.post.model.Post;
 
-public record AdminPostResponse(
+public record AdminPostResult(
         Long id,
         Long boardId,
         Long authorId,
@@ -11,8 +11,8 @@ public record AdminPostResponse(
         long dislikeCount,
         boolean deleted
 ) {
-    public static AdminPostResponse of(Post post) {
-        return new AdminPostResponse(
+    public static AdminPostResult of(Post post) {
+        return new AdminPostResult(
                 post.getId() != null ? post.getId().value() : null,
                 post.getBoardId().value(),
                 post.getAuthorId().value(),

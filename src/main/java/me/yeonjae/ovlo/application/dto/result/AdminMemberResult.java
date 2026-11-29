@@ -1,10 +1,10 @@
-package me.yeonjae.ovlo.adapter.in.web.dto.response;
+package me.yeonjae.ovlo.application.dto.result;
 
 import me.yeonjae.ovlo.domain.member.model.Member;
 import me.yeonjae.ovlo.domain.member.model.MemberRole;
 import me.yeonjae.ovlo.domain.member.model.MemberStatus;
 
-public record AdminMemberResponse(
+public record AdminMemberResult(
         Long id,
         String nickname,
         String email,
@@ -12,8 +12,8 @@ public record AdminMemberResponse(
         MemberRole role,
         String provider
 ) {
-    public static AdminMemberResponse of(Member member) {
-        return new AdminMemberResponse(
+    public static AdminMemberResult of(Member member) {
+        return new AdminMemberResult(
                 member.getId().value(),
                 member.getNickname(),
                 member.getEmail().value(),

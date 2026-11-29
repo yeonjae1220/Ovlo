@@ -29,9 +29,12 @@ class PasswordTest {
     }
 
     @Test
-    @DisplayName("빈 값으로 Password 생성 시 허용된다 (검증은 Member.create()에서 수행)")
-    void shouldAllow_whenBlank() {
-        Password password = new Password("   ");
-        assertThat(password.hashedValue()).isEqualTo("   ");
+    @DisplayName("빈 해시값으로 Password 생성 시 예외가 발생한다 — 해시는 빈 문자열일 수 없다")
+    void shouldThrow_whenBlank() {
+        assertThatThrownBy(() -> new Password("   "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("비밀번호 해시값은 빈 값일 수 없습니다");
+        assertThatThrownBy(() -> new Password(""))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

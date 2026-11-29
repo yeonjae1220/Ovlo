@@ -111,7 +111,7 @@ public class BoardApiController {
             @AuthenticationPrincipal Long memberId
     ) {
         subscribeBoardUseCase.subscribe(new SubscribeBoardCommand(id, memberId));
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @Operation(summary = "게시판 구독 취소")
