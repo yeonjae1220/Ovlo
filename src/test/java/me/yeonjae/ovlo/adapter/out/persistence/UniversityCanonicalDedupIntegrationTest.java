@@ -506,6 +506,63 @@ class UniversityCanonicalDedupIntegrationTest {
                 .isEqualTo("https://www.iiitg.ac.in");
     }
 
+    @Test
+    @DisplayName("V71 은 ROR 도메인으로 죽은·비운 도메인을 복구하고, 소르본 두 행을 맞바꿔 통합하고, 단건 오류를 고친다")
+    void rorDomainRepairsSorbonneMergeAndSingleFixes() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain, website, ror_id) VALUES "
+                + "(167, 'Allegheny College', '미국', 'United States', 'US', 'alleg.edu', NULL, NULL), "
+                + "(2456, 'Hunan Agricultural University', '중국', 'China', 'CN', NULL, NULL, NULL), "
+                + "(3313, 'Université Paris-Sorbonne (Paris IV)', '프랑스', 'France', 'FR', 'paris4.sorbonne.fr', "
+                + "  'http://www.paris4.sorbonne.fr', '025xed883'), "
+                + "(20303, 'Sorbonne University', '프랑스', 'France', 'FR', 'sorbonne-universite.fr', "
+                + "  'https://www.sorbonne-universite.fr', '02en5vm52'), "
+                + "(3308, 'Sorbonne Université - Faculté des Sciences (Paris VI)', '프랑스', 'France', 'FR', 'jussieu.fr', NULL, NULL), "
+                + "(1244, 'West Virginia University at Parkersburg', '미국', 'United States', 'US', 'westliberty.edu', NULL, NULL), "
+                + "(1236, 'West Liberty State College', '미국', 'United States', 'US', 'wlsc.wvnet.edu', NULL, NULL), "
+                + "(2256, 'Universidad de Las Américas', '칠레', 'Chile', 'CL', 'uamericas.cl', NULL, NULL), "
+                + "(6123, 'Universidad de las Américas', '멕시코', 'Mexico', 'MX', 'udla.mx', NULL, NULL)");
+        jdbc.update("INSERT INTO global_university_names (global_univ_id, lang, name, source) VALUES "
+                + "(3313, 'ko', '파리 소르본대학교', 'exchange'), (20303, 'ko', '소르본 대학교', 'wikidata_ror')");
+        jdbc.update("INSERT INTO exchange_universities (id, name_en, global_univ_id, country, country_code) VALUES "
+                + "(2398, 'Universidad de Las Américas', 6123, '칠레', 'CL')");
+        Long sorbonneReport = insertPublishedReport(3313L);
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V71__ror_university_domains_and_sorbonne.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // ROR 도메인: 죽은 도메인 교체, 비운 도메인 복구
+        assertThat(domainOf(167L)).isEqualTo("allegheny.edu");
+        assertThat(domainOf(2456L)).isEqualTo("hunau.edu.cn");
+        // 소르본: 리포트가 붙은 3313 이 현재 정체성을 갖고, 옛 Paris IV·VI 행은 그 아래로 숨는다
+        assertThat(nameOf(3313L)).isEqualTo("Sorbonne University");
+        assertThat(domainOf(3313L)).isEqualTo("sorbonne-universite.fr");
+        assertThat(jdbc.queryForObject("SELECT ror_id FROM global_universities WHERE id = 3313", String.class))
+                .isEqualTo("02en5vm52");
+        assertThat(jdbc.queryForObject(
+                "SELECT name FROM global_university_names WHERE global_univ_id = 3313 AND lang = 'ko'", String.class))
+                .isEqualTo("소르본 대학교");
+        assertThat(nameOf(20303L)).isEqualTo("Université Paris-Sorbonne (Paris IV)");
+        assertThat(jdbc.queryForList("SELECT canonical_id FROM global_universities WHERE id IN (20303, 3308)", Long.class))
+                .containsOnly(3313L);
+        for (String domain : new String[] {"sorbonne-universite.fr", "jussieu.fr", "paris4.sorbonne.fr"}) {
+            assertThat(domainLookupPort.findByEmailDomain(domain))
+                    .extracting(u -> u.getId().value()).containsExactly(3313L);
+        }
+        assertThat(searchPort.search("Paris IV", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(3313L);
+        assertThat(jdbc.queryForObject("SELECT global_univ_id FROM university_report WHERE id = ?", Long.class, sorbonneReport))
+                .isEqualTo(3313L);
+        // 남의 학교 도메인을 갖던 행과 제 도메인을 잃었던 행
+        assertThat(domainOf(1244L)).isEqualTo("wvup.edu");
+        assertThat(domainOf(1236L)).isEqualTo("westliberty.edu");
+        assertThat(nameOf(1236L)).isEqualTo("West Liberty University");
+        // 칠레 교환대학 행이 칠레 대학을 가리킨다
+        assertThat(jdbc.queryForObject("SELECT global_univ_id FROM exchange_universities WHERE id = 2398", Long.class))
+                .isEqualTo(2256L);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private String nameOf(Long id) {
