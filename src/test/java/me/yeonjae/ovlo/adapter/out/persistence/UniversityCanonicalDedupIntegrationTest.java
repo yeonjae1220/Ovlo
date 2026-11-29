@@ -354,6 +354,63 @@ class UniversityCanonicalDedupIntegrationTest {
                 .extracting(u -> u.getId().value()).containsExactly(5548L);
     }
 
+    @Test
+    @DisplayName("V68 은 죽은 도메인을 현재 도메인으로 옮기고, 같은 학교의 중복 행을 숨기고, 국가 표기를 통일한다")
+    void remainingCatalogRepairsMoveDomainsHideDuplicatesAndUnifyLabels() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain, website) VALUES "
+                + "(5522, 'Chodang University', '한국', 'Korea, Republic of', 'KR', 'chodang.ac.kr', 'http://www.chodang.ac.kr'), "
+                + "(5553, 'Dong Yang University of Technology', '한국', 'Korea, Republic of', 'KR', 'dytc.ac.kr', 'http://www.dytc.ac.kr'), "
+                + "(5723, 'Shingyeong University', '한국', 'Korea, Republic of', 'KR', 'sgu.ac.kr', 'http://www.sgu.ac.kr'), "
+                + "(5700, 'Silla University', '한국', 'Korea, Republic of', 'KR', 'silla.ac.kr', NULL), "
+                + "(5688, 'Pusan Women''s University', '한국', 'Korea, Republic of', 'KR', 'pwc.ac.kr', NULL), "
+                + "(5056, 'Korea University', '대한민국', 'Korea, Republic of', 'KR', 'korea.ac.kr', NULL), "
+                + "(9839, 'INSEAD', '프랑스', 'France', 'FR', 'insead.edu', NULL), "
+                + "(9921, 'Institut privé d''enseignement supérieur', '프랑스', 'France', 'FR', 'insead.edu', NULL), "
+                + "(1492, 'Escuela Universitaria de Teología \"Fundación Cardenal Pironio\"', '아르헨티나', 'Argentina', 'AR', "
+                + "  'iucbc.edu.ar', 'https://eut.edu.ar'), "
+                + "(8914, 'Otero Junior College', '미국', 'United States', 'US', 'www.ojc.edu', 'http://WWW.OJC.EDU'), "
+                + "(9529, 'Tyler Junior College', '미국', 'United States', 'US', 'www.tjc.edu', NULL), "
+                + "(7001, 'Hanoi Test University', '베트남', 'Vietnam', 'VN', 'hanoi-test.edu.vn', NULL)");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V68__fix_remaining_university_catalog_errors.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 죽은 도메인 → 현재 도메인(옛 도메인은 메일을 안 받아 남기지 않는다)
+        assertThat(domainOf(5522L)).isEqualTo("cdu.ac.kr");
+        assertThat(domainLookupPort.findByEmailDomain("chodang.ac.kr")).isEmpty();
+        // 교명 변경 + 도메인 이동, 옛 이름은 별칭, 살아 있는 두 번째 도메인은 추가 도메인
+        assertThat(nameOf(5553L)).isEqualTo("Dongyang Mirae University");
+        assertThat(domainOf(5553L)).isEqualTo("dongyang.ac.kr");
+        assertThat(domainLookupPort.findByEmailDomain("dmu.ac.kr"))
+                .extracting(u -> u.getId().value()).containsExactly(5553L);
+        assertThat(searchPort.search("Dong Yang University of Technology", null, 0, 20))
+                .extracting(u -> u.getId().value()).containsExactly(5553L);
+        // 남의 학교(신경주대)가 쓰는 도메인을 떼어 낸다
+        assertThat(nameOf(5723L)).isEqualTo("Hwasung Medi-Science University");
+        assertThat(domainOf(5723L)).isEqualTo("hsmu.ac.kr");
+        assertThat(domainLookupPort.findByEmailDomain("sgu.ac.kr")).isEmpty();
+        // 같은 학교의 옛 이름 행은 대표 행으로 숨긴다
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 5688", Long.class))
+                .isEqualTo(5700L);
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = 9921", Long.class))
+                .isEqualTo(9839L);
+        assertThat(domainLookupPort.findByEmailDomain("insead.edu"))
+                .extracting(u -> u.getId().value()).containsExactly(9839L);
+        // 다른 학교의 도메인을 쓰던 행은 자기 웹사이트 도메인으로
+        assertThat(domainOf(1492L)).isEqualTo("eut.edu.ar");
+        // www. 접두 제거, 교명이 바뀐 학교는 현재 도메인
+        assertThat(domainOf(9529L)).isEqualTo("tjc.edu");
+        assertThat(nameOf(8914L)).isEqualTo("Otero College");
+        assertThat(domainOf(8914L)).isEqualTo("otero.edu");
+        // 국가 표기 통일
+        assertThat(jdbc.queryForObject("SELECT country FROM global_universities WHERE id = 5056", String.class))
+                .isEqualTo("한국");
+        assertThat(jdbc.queryForObject("SELECT country_en FROM global_universities WHERE id = 7001", String.class))
+                .isEqualTo("Viet Nam");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private String nameOf(Long id) {
