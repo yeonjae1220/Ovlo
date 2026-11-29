@@ -230,6 +230,43 @@ class UniversityInactiveIntegrationTest {
         assertThat(jdbc.update(update)).as("국가가 다르면 제외").isZero();
     }
 
+    @Test
+    @DisplayName("V73 은 폐교 학교를 숨기고, 통합된 Robert Morris 는 Roosevelt 로 잇되 조건이 어긋난 행은 건드리지 않는다")
+    void v73HidesClosedSchoolsAndLinksRobertMorris() throws IOException {
+        Long dana = insertGlobalIn("US", "Dana College", "DANA.edu");                     // 대상(도메인 대소문자만 다름)
+        Long houdegbe = insertGlobalIn("BJ", "Houdegbe North American University Benin", null); // 도메인 없는 대상
+        Long jazeera = insertGlobalIn("AE", "University of Jazeera", null);                // 인가 취소
+        Long kilianWrongCountry = insertGlobalIn("CA", "Kilian Community College", "kilian.edu"); // 국가 불일치 → 제외
+        Long dowlingWrongDomain = insertGlobalIn("US", "Dowling College", "dowling.example");   // 도메인 불일치 → 제외
+        Long unionWithReport = insertGlobalIn("US", "Union Institute", "tui.edu");           // 리포트 있음 → 제외
+        insertPublishedReport(unionWithReport);
+        Long everestDuplicate = insertGlobalIn("US", "Everest College", "everest.edu");      // 이미 중복 행 → 제외
+        jdbc.update("UPDATE global_universities SET canonical_id = ? WHERE id = ?", activeId, everestDuplicate);
+        Long robertMorris = insertGlobalIn("US", "Robert Morris University Illinois", "robertmorris.edu");
+        Long roosevelt = insertGlobalIn("US", "Roosevelt University", "roosevelt.edu");
+
+        String script = new ClassPathResource("db/migration/V73__hide_closed_universities.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+        jdbc.execute(script);
+        jdbc.execute(script);   // 재실행해도 결과가 같다
+
+        assertThat(reasonOf(dana)).isEqualTo("CLOSED");
+        assertThat(reasonOf(houdegbe)).isEqualTo("CLOSED");
+        assertThat(reasonOf(jazeera)).isEqualTo("LICENSURE_REVOKED");
+        assertThat(reasonOf(kilianWrongCountry)).isNull();
+        assertThat(reasonOf(dowlingWrongDomain)).isNull();
+        assertThat(reasonOf(unionWithReport)).isNull();
+        assertThat(reasonOf(everestDuplicate)).isNull();
+
+        assertThat(reasonOf(robertMorris)).isNull();
+        assertThat(jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = ?", Long.class, robertMorris))
+                .isEqualTo(roosevelt);
+        assertThat(domainLookupPort.findByEmailDomain("robertmorris.edu"))
+                .extracting(u -> u.getId().value())
+                .containsExactly(roosevelt);
+        assertThat(searchPort.search("Dana", null, 0, 20)).isEmpty();
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private Long insertGlobal(String nameEn, String domain) {
@@ -237,6 +274,13 @@ class UniversityInactiveIntegrationTest {
                 "INSERT INTO global_universities (name_en, country, country_code, domain) "
                         + "VALUES (?, '아랍에미리트', 'AE', ?) RETURNING id",
                 Long.class, nameEn, domain);
+    }
+
+    private Long insertGlobalIn(String countryCode, String nameEn, String domain) {
+        return jdbc.queryForObject(
+                "INSERT INTO global_universities (name_en, country, country_code, domain) "
+                        + "VALUES (?, ?, ?, ?) RETURNING id",
+                Long.class, nameEn, countryCode, countryCode, domain);
     }
 
     private String reasonOf(Long id) {
