@@ -684,6 +684,51 @@ class UniversityCanonicalDedupIntegrationTest {
                 .isNull();
     }
 
+    @Test
+    void thirdPassDomainsRenamesSeminaryMergeAndClosure() {
+        jdbc.update("INSERT INTO global_universities (id, name_en, country, country_en, country_code, domain) VALUES "
+                + "(1311, 'Rana Institute of Higher Education', '아프가니스탄', 'Afghanistan', 'AF', 'rihs.edu.af'), "
+                + "(2796, 'Université de Mbuji Mayi', '콩고민주공화국', 'DR Congo', 'CD', NULL), "
+                + "(7522, 'Université de Thiès', '세네갈', 'Senegal', 'SN', 'univ-thies.sn'), "
+                + "(7980, 'TaiChung Healthcare and Management University', '대만', 'Taiwan', 'TW', 'thmu.edu.tw'), "
+                + "(4861, 'Asia University', '일본', 'Japan', 'JP', 'asia-u.ac.jp'), "
+                + "(5941, 'Kuala Lumpur Metropolitan University', '말레이시아', 'Malaysia', 'MY', 'klmu.edu.my'), "
+                + "(99998, 'Some Other College', '말레이시아', 'Malaysia', 'MY', 'klmuc.edu.my'), "
+                + "(9795, 'Interdenominational Theological Center', '미국', 'United States', 'US', 'itc.edu'), "
+                + "(9797, 'Johnson C Smith Theological Seminary *', '미국', 'United States', 'US', 'smithseminary.org'), "
+                + "(2669, 'Yanbian University of Science and Technology', '중국', 'China', 'CN', 'ybust.edu.cn')");
+
+        var script = new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V75__fix_third_pass_university_domains.sql"));
+        script.execute(jdbc.getDataSource());
+        script.execute(jdbc.getDataSource()); // 다시 돌려도 결과가 같다
+
+        // 교명 변경 + 새 도메인, 옛 이름은 별칭으로 검색된다
+        assertThat(domainOf(1311L)).isEqualTo("ru.edu.af");
+        assertThat(nameOf(1311L)).isEqualTo("Rana University");
+        assertThat(searchPort.search("Rana Institute of Higher", null, 0, 20))
+                .extracting(u -> u.getId().value()).contains(1311L);
+        // 도메인이 비어 있던 행도 채운다
+        assertThat(domainOf(2796L)).isEqualTo("um.ac.cd");
+        // 옛 도메인도 메일을 받으면 추가 도메인으로 남는다
+        assertThat(domainOf(7522L)).isEqualTo("uidt.sn");
+        assertThat(domainLookupPort.findByEmailDomain("univ-thies.sn"))
+                .extracting(u -> u.getId().value()).containsExactly(7522L);
+        // 다른 나라 같은 이름과 겹치지 않게 나라를 붙인다
+        assertThat(nameOf(7980L)).isEqualTo("Asia University (Taiwan)");
+        assertThat(nameOf(4861L)).isEqualTo("Asia University");
+        // 새 도메인을 다른 행이 이미 쓰면 도메인은 그대로(이름은 바뀐다)
+        assertThat(domainOf(5941L)).isEqualTo("klmu.edu.my");
+        assertThat(nameOf(5941L)).isEqualTo("Kuala Lumpur Metropolitan University College");
+        // 후속 학교 아래로 숨김
+        assertThat(canonicalOf(9797L)).isEqualTo(9795L);
+        assertThat(domainLookupPort.findByEmailDomain("smithseminary.org"))
+                .extracting(u -> u.getId().value()).containsExactly(9795L);
+        // 폐교
+        assertThat(jdbc.queryForObject("SELECT inactive_reason FROM global_universities WHERE id = 2669", String.class))
+                .isEqualTo("CLOSED");
+    }
+
     private Long canonicalOf(Long id) {
         return jdbc.queryForObject("SELECT canonical_id FROM global_universities WHERE id = ?", Long.class, id);
     }
