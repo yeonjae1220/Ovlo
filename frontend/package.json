@@ -18,6 +18,8 @@
     "@stomp/stompjs": "^7.3.0",
     "@tanstack/react-query": "^5.90.21",
     "axios": "^1.13.6",
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-to-string": "4.0.0",
     "next": "^15.3.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

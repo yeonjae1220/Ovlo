@@ -93,6 +93,7 @@ jobs:
           node scripts/test-chat-reconnect.cjs
           node scripts/test-calendar.cjs
           node scripts/test-report-evidence.cjs
+          node --experimental-strip-types scripts/test-report-contents.mjs
           node scripts/test-auth-query-cache.cjs
           node scripts/test-auth-session-race.cjs
           node scripts/test-consultation-history.cjs

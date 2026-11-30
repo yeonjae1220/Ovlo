@@ -22,6 +22,24 @@ import java.util.List;
  */
 public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniversityJpaEntity, Long> {
 
+    // Restrict the lateral lookup to content-bearing universities before ranking exchange rows.
+    String CONTENT_UNIVERSITY_IDS = """
+            WITH reviewed_exchange AS MATERIALIZED (
+                SELECT DISTINCT university_id
+                FROM exchange_video_reviews
+                WHERE unavailable_since IS NULL
+            ), content_university_ids AS MATERIALIZED (
+                SELECT global_univ_id
+                FROM university_report
+                WHERE status = 'PUBLISHED' AND global_univ_id IS NOT NULL
+                UNION
+                SELECT e.global_univ_id
+                FROM reviewed_exchange v
+                JOIN exchange_universities e ON e.id = v.university_id
+                WHERE e.global_univ_id IS NOT NULL
+            )
+            """;
+
     String CONTENT_SET = """
             SELECT gu.id                                  AS global_univ_id,
                    eu.id                                  AS exchange_univ_id,
@@ -33,7 +51,8 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
                    COALESCE(gu.country, eu.country)       AS country,
                    upper(btrim(COALESCE(gu.country_code, eu.country_code))) AS country_code,
                    COALESCE(gu.city, eu.city)             AS city
-            FROM global_universities gu
+            FROM content_university_ids candidate
+            JOIN global_universities gu ON gu.id = candidate.global_univ_id
             LEFT JOIN university_report r
                    ON r.global_univ_id = gu.id AND r.status = 'PUBLISHED'
             LEFT JOIN LATERAL (
@@ -49,7 +68,6 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
             ) eu ON true
             WHERE gu.canonical_id IS NULL
               AND gu.inactive_reason IS NULL
-              AND (r.id IS NOT NULL OR EXISTS (SELECT 1 FROM exchange_video_reviews v WHERE v.university_id=eu.id AND v.unavailable_since IS NULL))
             UNION ALL
             SELECT NULL              AS global_univ_id,
                    eu.id             AS exchange_univ_id,
@@ -59,38 +77,38 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
                    eu.country        AS country,
                    upper(btrim(eu.country_code)) AS country_code,
                    eu.city           AS city
-            FROM exchange_universities eu
+            FROM reviewed_exchange v
+            JOIN exchange_universities eu ON eu.id = v.university_id
             WHERE eu.global_univ_id IS NULL
-              AND EXISTS (SELECT 1 FROM exchange_video_reviews v WHERE v.university_id=eu.id AND v.unavailable_since IS NULL)
             """;
 
-    /**
-     * 키워드 조건(행 별칭 t). 이름·한글명·다국어 이름·별칭(약어·옛 이름)에 더해, 이 대학으로 숨겨진
-     * 중복 행(canonical_id = t.global_univ_id)의 옛 이름·다국어 이름·별칭도 본다 — 숨긴 행 이름으로
-     * 찾아도 대표 행이 나오게.
-     */
+    // Resolve matching names and aliases once, including names from rows merged into the result.
+    String SEARCH_UNIVERSITY_IDS = CONTENT_UNIVERSITY_IDS + """
+            , matching_university_ids AS MATERIALIZED (
+                SELECT DISTINCT COALESCE(gu.canonical_id, gu.id) AS global_univ_id
+                FROM (
+                    SELECT global_univ_id
+                    FROM global_university_names
+                    WHERE name ILIKE '%' || :keyword || '%'
+                    UNION ALL
+                    SELECT global_univ_id
+                    FROM global_university_aliases
+                    WHERE alias ILIKE '%' || :keyword || '%'
+                    UNION ALL
+                    SELECT id
+                    FROM global_universities
+                    WHERE canonical_id IS NOT NULL AND name_en ILIKE '%' || :keyword || '%'
+                ) matched
+                JOIN global_universities gu ON gu.id = matched.global_univ_id
+                WHERE :keyword IS NOT NULL
+            )
+            """;
+
     String KEYWORD_MATCH = """
             (:keyword IS NULL
              OR t.name_en ILIKE '%' || :keyword || '%'
              OR t.name_ko ILIKE '%' || :keyword || '%'
-             OR (t.global_univ_id IS NOT NULL AND EXISTS (
-                  SELECT 1 FROM global_university_names gn
-                  WHERE gn.global_univ_id = t.global_univ_id
-                    AND gn.name ILIKE '%' || :keyword || '%'))
-             OR (t.global_univ_id IS NOT NULL AND EXISTS (
-                  SELECT 1 FROM global_university_aliases ga
-                  WHERE ga.global_univ_id = t.global_univ_id
-                    AND ga.alias ILIKE '%' || :keyword || '%'))
-             OR (t.global_univ_id IS NOT NULL AND EXISTS (
-                  SELECT 1 FROM global_universities h
-                  WHERE h.canonical_id = t.global_univ_id
-                    AND (h.name_en ILIKE '%' || :keyword || '%'
-                         OR EXISTS (SELECT 1 FROM global_university_names hn
-                                    WHERE hn.global_univ_id = h.id
-                                      AND hn.name ILIKE '%' || :keyword || '%')
-                         OR EXISTS (SELECT 1 FROM global_university_aliases ha
-                                    WHERE ha.global_univ_id = h.id
-                                      AND ha.alias ILIKE '%' || :keyword || '%')))))
+             OR t.global_univ_id IN (SELECT global_univ_id FROM matching_university_ids))
             """;
 
     /**
@@ -105,7 +123,7 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
             END
             """;
 
-    @Query(value = "SELECT t.global_univ_id, t.exchange_univ_id, t.report_id, "
+    @Query(value = SEARCH_UNIVERSITY_IDS + "SELECT t.global_univ_id, t.exchange_univ_id, t.report_id, "
             + "t.name_en, t.name_ko, " + NAME_LOCAL + " AS name_local, "
             + "t.country, t.country_code, t.city "
             + "FROM (" + CONTENT_SET + ") t "
@@ -124,7 +142,7 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
                           @Param("limit") int limit,
                           @Param("offset") int offset);
 
-    @Query(value = "SELECT COUNT(*) FROM (" + CONTENT_SET + ") t "
+    @Query(value = SEARCH_UNIVERSITY_IDS + "SELECT COUNT(*) FROM (" + CONTENT_SET + ") t "
             + "WHERE " + KEYWORD_MATCH
             + "  AND (:countryCode IS NULL OR t.country_code = :countryCode)",
             nativeQuery = true)
@@ -132,7 +150,7 @@ public interface UniversityCatalogJpaRepository extends JpaRepository<GlobalUniv
                      @Param("countryCode") String countryCode);
 
     /** 콘텐츠 보유 대학을 국가별 집계 — 컬럼 순서: country, country_code, university_count */
-    @Query(value = "SELECT MIN(t.country), t.country_code, COUNT(*) AS university_count "
+    @Query(value = CONTENT_UNIVERSITY_IDS + "SELECT MIN(t.country), t.country_code, COUNT(*) AS university_count "
             + "FROM (" + CONTENT_SET + ") t "
             + "WHERE t.country_code ~ '^[A-Z]{2}$' "
             + "GROUP BY t.country_code "
