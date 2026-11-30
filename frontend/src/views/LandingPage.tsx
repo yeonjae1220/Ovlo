@@ -10,7 +10,8 @@ import { Badge, LinkButton, SearchBox } from '../components/ui'
 import { Brand } from '../components/ui/Brand'
 import { UiLanguageSwitcher } from '../components/ui/UiLanguageSwitcher'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { SHOW_OUTBOUND_EXCHANGE } from '../config/pilotFocus'
+import { catalogTextKey, SHOW_CATALOG_MENU, SHOW_OUTBOUND_EXCHANGE } from '../config/pilotFocus'
+import type { MessageKey } from '../i18n/messages'
 
 export default function LandingPage() {
   const { t } = useI18n()
@@ -83,6 +84,11 @@ export default function LandingPage() {
             </form>}
 
             <div className="landing-hero__actions">
+              {SHOW_CATALOG_MENU && (
+                <LinkButton href="/exchange-universities" variant="secondary">
+                  {t(catalogTextKey('landing.cta.guides') as MessageKey)}
+                </LinkButton>
+              )}
               <LinkButton href={isLoggedIn ? '/boards' : '/register'} variant="secondary">
                 {isLoggedIn ? t('landing.cta.community') : t('landing.cta.start')}
               </LinkButton>

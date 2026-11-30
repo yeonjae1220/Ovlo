@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
@@ -10,6 +10,7 @@ import { SHOW_OUTBOUND_EXCHANGE } from '../../config/pilotFocus'
 import { QueryErrorNotice } from '../../components/ui'
 import VideoLinkSection from './VideoLinkSection'
 import ReportEvidencePanel from './ReportEvidencePanel'
+import { reportContents, reportSectionId } from '../../utils/reportContents'
 
 const C = {
   bg:          'var(--color-bg)',
@@ -78,6 +79,17 @@ export default function UniversityReportDetailPage() {
   const { data: report, isLoading, isError, refetch } = useUniversityReport(reportId, lang)
   const { data: langs = [] } = useUniversityReportLanguages(reportId)
 
+  const body = report?.body ?? ''
+  const contents = useMemo(() => reportContents(body), [body])
+
+  useEffect(() => {
+    // A direct fragment link may be loaded before the report body arrives.
+    const fragment = window.location.hash.slice(1)
+    if (contents.some((section) => section.id === fragment)) {
+      document.getElementById(fragment)?.scrollIntoView()
+    }
+  }, [contents])
+
   const handleLang = (l: string) => {
     setLang(l)
     router.replace(`/university-reports/${reportId}?lang=${l}`)
@@ -132,6 +144,21 @@ export default function UniversityReportDetailPage() {
         </div>
         {report.lang !== lang && <p role="status">{t('univ.detail.languageFallback', { language: LANG_LABEL[report.lang] ?? report.lang })}</p>}
       </div>
+
+      {contents.length > 0 && (
+        <nav className="report-contents" aria-label={t('univ.detail.contents')}>
+          <details key={lang}>
+            <summary>{t('univ.detail.contents')}</summary>
+            <ul>
+              {contents.map(({ id, title, depth }) => (
+                <li key={id} className={depth === 3 ? 'report-contents__subsection' : undefined}>
+                  <a href={`#${id}`}>{title}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </nav>
+      )}
 
       <ReportEvidencePanel content={parsed} />
 
@@ -213,20 +240,28 @@ export default function UniversityReportDetailPage() {
       )}
 
       {/* 본문 */}
-      {report.body && (
+      {body && (
         <div style={{
           background: C.card, borderRadius: 10, padding: '20px 24px',
           border: `1px solid ${C.border}`, fontSize: 14, lineHeight: 1.9,
         }}>
           <ReactMarkdown
             components={{
-              h2: ({ children }) => (
-                <h2 style={{ fontSize: 16, fontWeight: 700, marginTop: 24, marginBottom: 8, color: C.textPrimary, borderBottom: `1px solid ${C.border}`, paddingBottom: 4 }}>
+              h2: ({ children, node }) => (
+                <h2
+                  id={node?.position ? reportSectionId(node.position.start.line) : undefined}
+                  className="report-section"
+                  tabIndex={-1}
+                  style={{ fontSize: 16, fontWeight: 700, marginTop: 24, marginBottom: 8, color: C.textPrimary, borderBottom: `1px solid ${C.border}`, paddingBottom: 4 }}>
                   {children}
                 </h2>
               ),
-              h3: ({ children }) => (
-                <h3 style={{ fontSize: 15, fontWeight: 600, marginTop: 18, marginBottom: 6, color: C.textPrimary }}>
+              h3: ({ children, node }) => (
+                <h3
+                  id={node?.position ? reportSectionId(node.position.start.line) : undefined}
+                  className="report-section"
+                  tabIndex={-1}
+                  style={{ fontSize: 15, fontWeight: 600, marginTop: 18, marginBottom: 6, color: C.textPrimary }}>
                   {children}
                 </h3>
               ),
@@ -265,7 +300,7 @@ export default function UniversityReportDetailPage() {
               ),
             }}
           >
-            {report.body}
+            {body}
           </ReactMarkdown>
         </div>
       )}

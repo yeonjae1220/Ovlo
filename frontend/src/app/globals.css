@@ -536,6 +536,43 @@ body::before {
   text-align: center;
 }
 
+.report-contents {
+  margin-bottom: 16px;
+  padding: 4px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.report-contents summary {
+  padding: 9px 0;
+  color: var(--color-text);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.report-contents ul {
+  margin: 0 0 8px;
+  padding-inline-start: 20px;
+}
+
+.report-contents__subsection {
+  margin-inline-start: 16px;
+}
+
+.report-contents a {
+  display: block;
+  padding: 5px 0;
+  color: var(--color-info);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.report-section {
+  scroll-margin-top: calc(76px + env(safe-area-inset-top));
+}
+
 /* Shared app chrome stays responsive before client hydration. */
 .app-shell {
   min-height: 100vh;

@@ -309,6 +309,38 @@ class UniversityCatalogPersistenceAdapterIntegrationTest {
     }
 
     @Test
+    @DisplayName("검색과 페이지 건수에 대표 대학의 별칭·국가와 실제 공개된 콘텐츠를 적용한다")
+    void keywordAndCountUseCanonicalContentAndRepresentativeCountry() {
+        Long hidden = insertGlobal("Former Seoul Campus", null, "日本", "JP", "Tokyo");
+        jdbc.update("UPDATE global_universities SET canonical_id=? WHERE id=?", reportOnlyGlobalId, hidden);
+        insertGlobalName(hidden, "ja", "ソウル旧学舎");
+        jdbc.update("INSERT INTO global_university_aliases (global_univ_id, alias) VALUES (?, ?)", hidden, "Legacy Seoul");
+        insertPublishedReport(hidden); // The hidden row must not appear as a second result.
+
+        Long reviewedGlobal = insertGlobal("Canadian University", null, null, null, null);
+        Long reviewedExchange = insertExchange(reviewedGlobal, null, "Canadian University", "Canada", "ca", "Montréal");
+        insertReview(reviewedExchange, "https://youtu.be/current", 5);
+        insertExchange(reviewedGlobal, "미국 교환대학", "Unreviewed branch", "United States", "US", "Boston");
+        jdbc.update("UPDATE exchange_video_reviews SET unavailable_since=now() WHERE university_id=?", orphanExchangeId);
+
+        for (String keyword : List.of("Former Seoul", "ソウル旧学舎", "Legacy Seoul")) {
+            var page = catalogQuery.search(new SearchUniversityCatalogCommand(keyword, "KR", "ko", 0, 1));
+            assertThat(page.content()).extracting(UniversityCatalogResult::globalUnivId).containsExactly(reportOnlyGlobalId);
+            assertThat(page.totalElements()).isEqualTo(1);
+            assertThat(search(keyword, "JP")).isEmpty();
+        }
+
+        assertThat(search("Canadian", "CA")).extracting(UniversityCatalogResult::exchangeUnivId)
+                .containsExactly(reviewedExchange);
+        assertThat(search("Canadian", "US")).isEmpty();
+        assertThat(catalogQuery.getCountries()).anySatisfy(country -> {
+            assertThat(country.countryCode()).isEqualTo("CA");
+            assertThat(country.universityCount()).isEqualTo(1);
+        });
+        assertThat(search("Kyoto", "JP")).isEmpty();
+    }
+
+    @Test
     @DisplayName("국가 목록은 리포트만 있는 국가도 포함하고 콘텐츠 없는 국가는 제외한다")
     void countryListIncludesReportOnly() {
         var countries = catalogQuery.getCountries();
