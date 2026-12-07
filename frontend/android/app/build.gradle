@@ -1,5 +1,30 @@
 apply plugin: 'com.android.application'
 
+// Release 서명 — 업로드 키는 레포 밖에 두고, 경로·비밀번호는 android/keystore.properties(gitignore)
+// 또는 환경변수로 넘긴다. 형식은 keystore.properties.example 참조.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+// 경로·별칭은 앞뒤 공백을 지우지만, 비밀번호는 공백도 유효한 문자라 그대로 쓴다(빈 값만 누락으로 본다).
+def signingValue = { String key, String envName, boolean trim ->
+    def value = keystoreProperties.getProperty(key) ?: System.getenv(envName)
+    if (value == null) return null
+    def normalized = trim ? value.trim() : value
+    return normalized.isEmpty() ? null : normalized
+}
+def releaseSigning = [
+    storeFile    : signingValue('storeFile', 'OVLO_UPLOAD_STORE_FILE', true),
+    storePassword: signingValue('storePassword', 'OVLO_UPLOAD_STORE_PASSWORD', false),
+    keyAlias     : signingValue('keyAlias', 'OVLO_UPLOAD_KEY_ALIAS', true),
+    keyPassword  : signingValue('keyPassword', 'OVLO_UPLOAD_KEY_PASSWORD', false),
+]
+def missingSigningKeys = releaseSigning.findAll { it.value == null }.keySet()
+def hasReleaseSigning = missingSigningKeys.isEmpty()
+// Android Studio 'Generate Signed Bundle/APK' 마법사는 서명 정보를 -Pandroid.injected.signing.* 로 넘긴다.
+def hasInjectedSigning = project.hasProperty('android.injected.signing.store.file')
+
 android {
     namespace = "com.mungji.ovlo"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +41,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -43,6 +81,17 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// 서명 정보 없이 release 를 만들면 서명 안 된 AAB 가 조용히 나와 Play 업로드에서야 실패한다 — 시작 전에 막는다.
+// bundleRelease·assembleRelease 를 거치든 직접 부르든 결국 이 두 패키징 태스크가 산출물을 만든다.
+gradle.taskGraph.whenReady { graph ->
+    def releasePackaging = ['packageRelease', 'packageReleaseBundle'].collect { "${project.path}:${it}" }
+    if (!hasReleaseSigning && !hasInjectedSigning && releasePackaging.any { graph.hasTask(it) }) {
+        throw new GradleException(
+            "Release 서명 정보가 없습니다(누락: ${missingSigningKeys.join(', ')}). " +
+            "android/keystore.properties 를 만들거나 OVLO_UPLOAD_* 환경변수를 설정하세요 — keystore.properties.example 참조.")
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')
