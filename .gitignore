@@ -65,3 +65,8 @@ scripts/report_defects.csv
 # Local report snapshots, SQL backups, and audit artifacts
 /output/currency-cleanup/
 /scripts/__pycache__/
+
+# Android 서명 키 — 레포 밖에 두는 게 원칙이지만, 실수로 레포 안에 놓여도 커밋되지 않게 한다.
+*.jks
+*.keystore
+keystore.properties
