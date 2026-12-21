@@ -161,6 +161,8 @@ export default function LandingPage() {
           <Link href="/terms">{t('legal.terms')}</Link>
           {' · '}
           <Link href="/privacy">{t('legal.privacy')}</Link>
+          {' · '}
+          <Link href="/account-deletion">{t('legal.accountDeletion')}</Link>
         </span>
       </footer>
     </div>
