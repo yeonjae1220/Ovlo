@@ -25,6 +25,24 @@ def hasReleaseSigning = missingSigningKeys.isEmpty()
 // Android Studio 'Generate Signed Bundle/APK' 마법사는 서명 정보를 -Pandroid.injected.signing.* 로 넘긴다.
 def hasInjectedSigning = project.hasProperty('android.injected.signing.store.file')
 
+// 버전 — Play 는 업로드마다 versionCode 가 이전보다 커야 한다. 기본값(1 / "1.0")을 파일을 고치지 않고 덮어쓴다:
+//   ./gradlew bundleRelease -PovloVersionCode=7 -PovloVersionName=1.0.3
+// 또는 환경변수 OVLO_VERSION_CODE / OVLO_VERSION_NAME (-P 값이 우선). 빈 값은 지정하지 않은 것으로 본다.
+def MAX_VERSION_CODE = 2100000000 // Play 가 받는 최댓값
+def versionOverride = { String propName, String envName ->
+    def value = (project.findProperty(propName) ?: System.getenv(envName))?.toString()?.trim()
+    return value ? value : null
+}
+def appVersionCode = {
+    def raw = versionOverride('ovloVersionCode', 'OVLO_VERSION_CODE')
+    if (raw == null) return 1
+    if (!(raw ==~ /\d{1,10}/) || (raw as long) < 1 || (raw as long) > MAX_VERSION_CODE) {
+        throw new GradleException("versionCode '${raw}' 는 1~${MAX_VERSION_CODE} 사이의 정수여야 합니다(ovloVersionCode / OVLO_VERSION_CODE).")
+    }
+    return raw as int
+}()
+def appVersionName = versionOverride('ovloVersionName', 'OVLO_VERSION_NAME') ?: '1.0'
+
 android {
     namespace = "com.mungji.ovlo"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -32,8 +50,8 @@ android {
         applicationId "com.mungji.ovlo"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
