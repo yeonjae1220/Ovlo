@@ -26,7 +26,7 @@
 | 네이티브 코드 | `NativeShell.tsx` — 뒤로가기, 딥링크 수신 / `nativeOAuth.ts` — Google OAuth 를 시스템 브라우저로 |
 | 딥링크 | Universal Links·App Links 가 `/oauth/callback*` 만 앱으로 넘김 |
 | iOS | 최소 15.0, `MARKETING_VERSION 1.0` / build 1, Associated Domains entitlement 있음 |
-| Android | min 24 / target·compile 36, `versionCode 1` |
+| Android | min 24 / target·compile 36, `versionCode` 기본 1 — 빌드 때 `-PovloVersionCode`·`-PovloVersionName`(또는 `OVLO_VERSION_CODE`·`OVLO_VERSION_NAME`)으로 덮어씀 |
 | 법적 고지 | `/terms`, `/privacy` 페이지 있음, 가입 화면에서 링크 |
 | 회원 탈퇴 | 프로필 화면에서 앱 안에서 가능 (`DELETE /api/v1/members/{id}`) |
 
@@ -56,7 +56,8 @@
   기타 연락처·사용자 ID·사진·메시지·기타 사용자 콘텐츠·기타 사용 데이터·기타 데이터, 전부 '사용자에게 연결'·'추적 안 함'·'앱 기능').
   푸시·분석·크래시 SDK 를 넣으면 매니페스트(Required Reason API 포함)와 라벨을 같이 고친다.
   Apple 로그인을 켤 때 처리방침 §1 에 Apple 항목을 넣는 것과 함께, 매니페스트 주석의 대응표도 확인한다.
-- **Google Play 계정 삭제 URL** — 앱 밖에서도 삭제 요청할 수 있는 웹 경로 필요 (웹 프로필 탈퇴 화면 또는 안내 페이지).
+- **Google Play 계정 삭제 URL** — `https://ovlo.mungji.com/account-deletion` (로그인 없이 열리는 안내 페이지, 한국어 원문은 `/account-deletion/ko`).
+  삭제·보관 항목은 처리방침 5항과 같아야 하므로 방침을 바꾸면 `frontend/src/views/legal/accountDeletion.ts` 도 같이 고친다.
 - **스크린샷·아이콘** — iOS 6.9"/6.5" 아이폰(+iPad 지원 시 13"), Android 폰 스크린샷·512 아이콘·1024×500 피처 그래픽.
 - **연령 등급** — 사용자 간 채팅·UGC 가 있어 iOS 는 12+~17+ 설문 결과로 정해짐, Google 은 IARC 설문.
 - **수출 규정** — HTTPS 만 쓰면 `ITSAppUsesNonExemptEncryption = NO` 를 Info.plist 에 넣어 매 빌드 질문을 없앤다.
@@ -142,7 +143,7 @@ redirectUri}` 를 `DELETE /api/v1/members/{id}` 본문으로 보낸다. 서버(`
 | | iOS (Mac) | Android (gpunode) |
 |---|---|---|
 | 서명 | Xcode 자동 서명, Distribution 인증서 | 업로드 키로 AAB 서명 (`./gradlew bundleRelease`) |
-| 버전 | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 증가 | `versionName` / `versionCode` 증가 |
+| 버전 | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 증가 | 업로드마다 `./gradlew bundleRelease -PovloVersionCode=<이전보다 큰 정수> -PovloVersionName=<x.y.z>` |
 | 테스트 배포 | TestFlight 내부 → 외부 테스터 | 내부 테스트 → **비공개 테스트 14일** |
 | 실기기 확인 | 시뮬레이터 + 실제 아이폰 | 실기기(adb) — 원격 adb 서버 쓸 때 PIT-122 주의 |
 | 회귀 항목 | 로그인(이메일·Google·Apple), 콜드스타트 딥링크(PIT-112), 채팅 왕복, 사진 업로드(HEIC), 탈퇴, 신고·차단, 푸시 수신(포그라운드·백그라운드·종료 상태) | 동일 + 하드웨어 뒤로가기 |
