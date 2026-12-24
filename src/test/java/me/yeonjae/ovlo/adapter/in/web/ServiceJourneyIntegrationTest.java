@@ -97,6 +97,9 @@ class ServiceJourneyIntegrationTest {
         call("GET","/api/v1/members/"+alice.id(),alice,null,200);
         call("GET","/api/v1/global-universities?keyword=Journey",null,null,200);
         long board=call("POST","/api/v1/boards",alice,Map.of("name","Journey board","category","GENERAL","scope","UNIVERSITY","universityId",school),201).get("id").asLong();
+        // UNIVERSITY 게시판은 그 대학의 활성 인증 자격이 있어야 글·댓글을 쓸 수 있다(ADR-0015) — 인증 전에는 403.
+        call("POST","/api/v1/posts",alice,Map.of("boardId",board,"title","Journey first post","content","Synthetic first activity"),403);
+        for(var user:List.of(alice,bob))credentials.save(me.yeonjae.ovlo.domain.verification.model.VerificationCredential.issueManual(user.id(),school,null,"fixture","fixture",java.time.Instant.now()));
         long post=call("POST","/api/v1/posts",alice,Map.of("boardId",board,"title","Journey first post","content","Synthetic first activity"),201).get("id").asLong();
         long comment=call("POST","/api/v1/posts/"+post+"/comments",bob,Map.of("content","Journey reply"),201).get("id").asLong();
         assertThat(comment).isPositive();
@@ -148,7 +151,7 @@ class ServiceJourneyIntegrationTest {
     @Autowired me.yeonjae.ovlo.application.port.out.office.SaveNoticePort notices;
     void schoolAndMarketplaceJourneys(User student,User staff,long school) throws Exception {
         var now=java.time.Instant.now();var today=java.time.LocalDate.now(me.yeonjae.ovlo.application.service.office.OfficeDates.ZONE);
-        for(var user:List.of(student,staff))credentials.save(me.yeonjae.ovlo.domain.verification.model.VerificationCredential.issueManual(user.id(),school,null,"fixture","fixture",now));
+        // student·staff 의 학교 인증 자격은 호출 전에(첫 글을 쓰기 전) 이미 발급돼 있다.
         db.update("UPDATE member SET role='UNIV' WHERE id=?",staff.id());memberships.grant(staff.id(),school);
         var event=call("POST","/api/v1/calendar/schools/"+school+"/events",staff,Map.of("title","Journey school event","category","ACADEMIC","allDay",true,"startDate","2026-11-24","endDate","2026-11-25","timeZone","Asia/Seoul"),201);
         call("POST","/api/v1/calendar/school-events/"+event.get("id").asLong()+"/status",staff,Map.of("action","publish","version",event.get("version").asLong()),200);
